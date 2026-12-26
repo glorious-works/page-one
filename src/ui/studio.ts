@@ -44,7 +44,8 @@ const EXTRAS: Record<Extension, [label: string, hint: string]> = {
 export interface Studio {
   element: HTMLElement;
   view: EditorView;
-  text(): string;
+  /** Shows a short message by the buttons, until she writes something. */
+  say(message: string): void;
   destroy(): void;
 }
 
@@ -284,7 +285,7 @@ export function createStudio(options: {
   return {
     element,
     view,
-    text: editor.text,
+    say,
     destroy() {
       document.removeEventListener("keydown", onKeyDown);
       view.destroy();

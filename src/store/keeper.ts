@@ -1,0 +1,232 @@
+import { parse } from "../fountain/parse";
+import { readTitlePage } from "../fountain/front";
+import { fileNameFor } from "../lib/fileName";
+import { encodeFile } from "../lib/textFile";
+import { canKeepFiles, chooseWhereToSave, download, mayWrite, readIfChanged, writeTo, type ReadFile } from "./files";
+import { library, newScript, type SavedScript } from "./library";
+
+export type SaveState =
+  | "saving"
+  /** On this computer, with no file yet. */
+  | "computer"
+  /** On this computer and in her file. */
+  | "file"
+  /** On this computer. The file is taking a while. */
+  | "file-slow"
+  /** On this computer, but Chrome needs her to say yes before it can use the file again. */
+  | "file-asks"
+  | "file-missing"
+  | "file-failed"
+  /** On this computer, but the file holds something else, so nothing has been replaced. */
+  | "file-changed"
+  /** Not kept anywhere yet. */
+  | "failed";
+
+/** Kept on this computer this soon after a change. The spec allows a second. */
+const COMPUTER_DELAY = 300;
+/** Files go when she pauses, or this often if she doesn't. */
+const FILE_PAUSE = 1000;
+const FILE_LONGEST = 8000;
+const SLOW = 8000;
+
+export const titleOf = (text: string) => readTitlePage(parse(text)).title.trim();
+
+/**
+ * Keeps one open script safe. Every change goes to this computer first; the file, if there is
+ * one, follows. It never says something is saved before it is.
+ */
+export class Keeper {
+  private computerTimer?: number;
+  private fileTimer?: number;
+  private fileDue = 0;
+  private writing?: Promise<void>;
+  private isStopped = false;
+  private unkept = false;
+  private problem?: SaveState;
+  private isSlow = false;
+
+  constructor(
+    readonly script: SavedScript,
+    private readonly onState: (state: SaveState) => void,
+  ) {
+    this.report();
+    if (this.fileIsBehind) void this.toFile(false);
+    addEventListener("pagehide", this.now);
+    document.addEventListener("visibilitychange", this.now);
+  }
+
+  private get fileIsBehind() {
+    return !!this.script.file?.handle && this.script.file.text !== this.script.text;
+  }
+
+  get state(): SaveState {
+    if (this.problem === "failed") return "failed";
+    if (this.unkept) return "saving";
+    if (this.problem) return this.problem;
+    if (!this.script.file?.handle) return "computer";
+    if (this.fileIsBehind) return this.isSlow ? "file-slow" : "saving";
+    return "file";
+  }
+
+  private report() {
+    if (!this.isStopped) this.onState(this.state);
+  }
+
+  change(text: string, cursor: number) {
+    if (this.isStopped) return;
+    this.script.cursor = cursor;
+    if (text !== this.script.text) {
+      this.script.text = text;
+      this.script.changedAt = Date.now();
+      this.unkept = true;
+      this.fileDue ||= Date.now() + FILE_LONGEST;
+      clearTimeout(this.fileTimer);
+      const wait = Math.min(FILE_PAUSE, Math.max(0, this.fileDue - Date.now()));
+      this.fileTimer = window.setTimeout(() => void this.toFile(false), wait);
+      this.report();
+    }
+    this.computerTimer ??= window.setTimeout(this.now, COMPUTER_DELAY);
+  }
+
+  /** Puts it on this computer straight away. */
+  readonly now = async (): Promise<void> => {
+    clearTimeout(this.computerTimer);
+    this.computerTimer = undefined;
+    if (this.isStopped) return;
+    const { text } = this.script;
+    try {
+      await library.put({ ...this.script });
+      if (this.script.text === text) this.unkept = false;
+      if (this.problem === "failed") this.problem = undefined;
+    } catch (error) {
+      console.error("Could not save on this computer", error);
+      this.problem = "failed";
+      // Try again soon, in case something was only briefly in the way.
+      this.computerTimer ??= window.setTimeout(this.now, 5000);
+    }
+    this.report();
+  };
+
+  /**
+   * The Save button. Asks where the first time, and after that saves to the same file. Returns
+   * the name of what was downloaded, where the browser can only download.
+   */
+  async save(): Promise<string | undefined> {
+    await this.now();
+    if (!canKeepFiles()) {
+      const { text, style } = this.script;
+      const name = fileNameFor(titleOf(text), "fountain");
+      download(encodeFile(text, style), "text/plain", name);
+      this.script.file = { name, text };
+      await this.now();
+      return name;
+    }
+    if (this.script.file?.handle && this.problem !== "file-missing") {
+      await this.toFile(true);
+      return undefined;
+    }
+    const handle = await chooseWhereToSave(titleOf(this.script.text));
+    if (!handle) return undefined;
+    this.script.file = { name: handle.name, handle };
+    this.problem = undefined;
+    await this.toFile(true);
+    return undefined;
+  }
+
+  /** Brings the file up to date, one write at a time. */
+  private toFile(ask: boolean): Promise<void> {
+    clearTimeout(this.fileTimer);
+    this.fileDue = 0;
+    const after = this.writing ?? Promise.resolve();
+    const turn = after.then(() => this.writeFile(ask));
+    this.writing = turn;
+    return turn.finally(() => {
+      if (this.writing === turn) this.writing = undefined;
+    });
+  }
+
+  private async writeFile(ask: boolean) {
+    const { file } = this.script;
+    if (!file?.handle || this.isStopped) return;
+    if (!this.fileIsBehind && !this.problem) return this.report();
+    const { text, style } = this.script;
+    const slow = window.setTimeout(() => {
+      this.isSlow = true;
+      this.report();
+    }, SLOW);
+    try {
+      if (!(await mayWrite(file.handle, ask))) {
+        this.problem = "file-asks";
+        return;
+      }
+      const changed = await readIfChanged(file);
+      if (changed && changed.text !== text) {
+        this.problem = "file-changed";
+        return;
+      }
+      if (this.isStopped) return;
+      this.script.file = await writeTo(file.handle, text, style);
+      this.problem = undefined;
+      await this.now();
+    } catch (error) {
+      console.error("Could not save to the file", error);
+      const isMissing = error instanceof DOMException && error.name === "NotFoundError";
+      this.problem = isMissing ? "file-missing" : "file-failed";
+    } finally {
+      clearTimeout(slow);
+      this.isSlow = false;
+      this.report();
+    }
+  }
+
+  /** What the file holds now, if it isn't what this script last knew. */
+  async otherVersion(): Promise<ReadFile | undefined> {
+    const { file } = this.script;
+    return file?.handle ? readIfChanged(file) : undefined;
+  }
+
+  /** Settles a file that changed elsewhere. The version not chosen becomes a script of its own. */
+  async settle(keep: "here" | "file", other: ReadFile) {
+    await setAside(this.script, keep, other);
+    this.problem = undefined;
+    await this.now();
+    if (keep === "here") await this.toFile(true);
+  }
+
+  /** Finishes saving and lets go of the script. */
+  async close() {
+    clearTimeout(this.fileTimer);
+    await this.now();
+    if (this.fileIsBehind && !this.problem) {
+      // If this gives up, the file catches up the next time the script is opened.
+      const giveUp = new Promise((resolve) => setTimeout(resolve, SLOW));
+      await Promise.race([this.toFile(false), giveUp]);
+    }
+    this.stop();
+  }
+
+  /** Lets go without saving, because another window has the script now. */
+  stop() {
+    this.isStopped = true;
+    clearTimeout(this.computerTimer);
+    clearTimeout(this.fileTimer);
+    removeEventListener("pagehide", this.now);
+    document.removeEventListener("visibilitychange", this.now);
+  }
+}
+
+/** Keeps both versions: one goes on as this script, and the other joins the list on its own. */
+export async function setAside(script: SavedScript, keep: "here" | "file", other: ReadFile) {
+  const spare =
+    keep === "here"
+      ? newScript({ text: other.text, style: other.style, label: "The version from your file" })
+      : newScript({ text: script.text, style: script.style, label: "The version from this computer" });
+  await library.put(spare);
+  script.file = other.file;
+  if (keep === "file") {
+    script.text = other.text;
+    script.style = other.style;
+    script.cursor = 0;
+    script.changedAt = Date.now();
+  }
+}

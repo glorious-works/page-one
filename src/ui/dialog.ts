@@ -13,18 +13,17 @@ export function openDialog<T>(
   build: (close: (value?: T) => void) => HTMLElement[],
 ): Promise<T | undefined> {
   return new Promise((resolve) => {
-    let result: T | undefined;
     const heading = h("h2", { id: "dialog-title" }, title);
     const dialog = h("dialog", { class: "card", "aria-labelledby": "dialog-title" }, heading);
+    // Answers straight away rather than when the browser gets round to its close event, so that
+    // whatever she types next already has somewhere to go.
     const close = (value?: T) => {
-      result = value;
       dialog.close();
+      dialog.remove();
+      resolve(value);
     };
     dialog.append(...build(close));
-    dialog.addEventListener("close", () => {
-      dialog.remove();
-      resolve(result);
-    });
+    dialog.addEventListener("close", () => close());
     document.body.append(dialog);
     dialog.showModal();
   });

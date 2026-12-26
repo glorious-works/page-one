@@ -50,6 +50,34 @@ function startLine(target: Target, write: (pos: number) => TransactionSpec) {
   );
 }
 
+/** Tries several steps out first, then makes them as one change, so one undo takes it all back. */
+function asOneChange(target: Target, steps: (target: Target) => void) {
+  let { state } = target;
+  let changes = state.changes();
+  steps({
+    get state() {
+      return state;
+    },
+    dispatch(...specs) {
+      const step = state.update(...specs);
+      changes = changes.compose(step.changes);
+      state = step.state;
+    },
+  });
+  target.dispatch({
+    changes,
+    selection: state.selection,
+    effects: setIntent.of(state.field(reading).intent),
+    ...laidOut,
+  });
+}
+
+/** Leaves an empty line after the one just written, ready for what comes next. */
+function moveOn(target: Target) {
+  const { change, pos } = freshLine(target.state);
+  target.dispatch({ changes: change, selection: { anchor: pos }, ...laidOut });
+}
+
 /** Turns the line she is on into something else, with a blank line on whichever sides need one. */
 function changeLine(target: Target, words: string, kind: "action" | "character") {
   const { state } = target;
@@ -215,12 +243,13 @@ export function pressTogether(target: Target): Outcome {
 }
 
 export function pressCutTo(target: Target): Outcome {
-  startLine(target, (pos) => ({
-    changes: { from: pos, insert: "CUT TO:" },
-    selection: { anchor: pos + 7 },
-  }));
-  const { change, pos } = freshLine(target.state);
-  target.dispatch({ changes: change, selection: { anchor: pos }, ...laidOut });
+  asOneChange(target, (steps) => {
+    startLine(steps, (pos) => ({
+      changes: { from: pos, insert: "CUT TO:" },
+      selection: { anchor: pos + 7 },
+    }));
+    moveOn(steps);
+  });
   return undefined;
 }
 
@@ -246,17 +275,16 @@ export function writeScene(target: Target, heading: string) {
     });
     return;
   }
-  if (words) {
-    changeLine(target, heading, "action");
-    target.dispatch({ effects: setIntent.of(null) });
-  } else {
-    startLine(target, (pos) => ({
-      changes: { from: pos, insert: heading },
-      selection: { anchor: pos + heading.length },
-    }));
-  }
-  const { change, pos } = freshLine(target.state);
-  target.dispatch({ changes: change, selection: { anchor: pos }, ...laidOut });
+  asOneChange(target, (steps) => {
+    if (words) changeLine(steps, heading, "action");
+    else {
+      startLine(steps, (pos) => ({
+        changes: { from: pos, insert: heading },
+        selection: { anchor: pos + heading.length },
+      }));
+    }
+    moveOn(steps);
+  });
 }
 
 export const EXTENSIONS = { "V.O.": /^\(\s*v\.?\s*o\.?\s*\)$/i, "O.S.": /^\(\s*o\.?\s*[sc]\.?\s*\)$/i } as const;

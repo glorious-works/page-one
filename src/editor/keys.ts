@@ -61,6 +61,7 @@ const newSpeechLine = (pos: number, close = ""): TransactionSpec => ({
   changes: { from: pos, insert: `${close}\n` },
   selection: { anchor: pos + close.length + 1 },
   effects: setIntent.of({ pos: pos + close.length + 1, kind: "dialogue" }),
+  sequential: true,
 });
 
 /** Enter goes on to whatever comes next. See the table in docs/spec.md. */
