@@ -55,3 +55,43 @@ export function writeCast(entries: readonly CastEntry[]): string {
 /** The saved details for a character, however their name is spaced. */
 export const castFor = (entries: readonly CastEntry[], name: string) =>
   entries.find((entry) => nameKey(entry.name) === nameKey(name));
+
+const hasDetails = (entry: CastEntry | undefined) => !!entry && !!(entry.who || entry.playedBy);
+
+/**
+ * Everyone in the script with their details, and anyone who has details but no longer appears.
+ * Those are kept, because renaming a character shouldn't lose what was typed about them.
+ */
+export function castOf(characters: readonly { key: string; name: string }[], entries: readonly CastEntry[]) {
+  const keys = new Set(characters.map(({ key }) => key));
+  return {
+    cast: characters.map(({ name }) => {
+      const { who = "", playedBy = "" } = castFor(entries, name) ?? {};
+      return { name, who, playedBy };
+    }),
+    gone: entries.filter((entry) => !keys.has(nameKey(entry.name)) && (hasDetails(entry) || entry.other.length > 0)),
+  };
+}
+
+export function editCast(
+  entries: readonly CastEntry[],
+  name: string,
+  details: Partial<Pick<CastEntry, "who" | "playedBy">>,
+): CastEntry[] {
+  const entry = castFor(entries, name);
+  if (!entry) return [...entries, { name, who: "", playedBy: "", other: [], ...details }];
+  return entries.map((each) => (each === entry ? { ...each, ...details } : each));
+}
+
+/** Gives one character's details to another, who must have none of their own yet. */
+export function moveCast(entries: readonly CastEntry[], from: string, to: string): CastEntry[] {
+  const [source, target] = [castFor(entries, from), castFor(entries, to)];
+  if (!source || hasDetails(target)) return [...entries];
+  const moved = { ...source, name: to, other: [...source.other, ...(target?.other ?? [])] };
+  return entries.filter((each) => each !== target).map((each) => (each === source ? moved : each));
+}
+
+export const dropFromCast = (entries: readonly CastEntry[], name: string) => {
+  const entry = castFor(entries, name);
+  return entries.filter((each) => each !== entry);
+};

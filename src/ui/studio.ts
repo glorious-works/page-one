@@ -13,13 +13,16 @@ import {
   writeScene,
   type Extension,
 } from "../editor/buttons";
-import { createEditor, editFront } from "../editor/editor";
+import { createEditor, editFront, startUndoStep } from "../editor/editor";
 import { bodyStart, here, reading } from "../editor/reading";
-import { readTitlePage, setTitlePage } from "../fountain/front";
+import { dropFromCast, editCast, moveCast, type CastEntry } from "../fountain/cast";
+import { readCastList, readTitlePage, setCastList, setTitlePage } from "../fountain/front";
 import { readHeading } from "../fountain/heading";
 import { scenesIn, type Kind } from "../fountain/parse";
+import { createCastPage } from "./castPage";
 import { h, icon, ICONS } from "./dom";
 import { askForScene } from "./sceneDialog";
+import { createSlip } from "./slip";
 import { createStrip } from "./strip";
 
 type ButtonName = "scene" | "action" | "character" | "direction" | "together" | "cutTo";
@@ -44,8 +47,8 @@ const EXTRAS: Record<Extension, [label: string, hint: string]> = {
 export interface Studio {
   element: HTMLElement;
   view: EditorView;
-  /** Shows a short message by the buttons, until she writes something. */
-  say(message: string | HTMLElement): void;
+  /** Shows a short message until she does something else. */
+  say(message: string, stamped?: boolean): void;
   destroy(): void;
 }
 
@@ -81,6 +84,7 @@ export function createStudio(options: {
       autocomplete: "off",
       spellcheck: key === "title" ? "true" : "false",
       on: {
+        focus: () => startUndoStep(view),
         input: () => editFront(view, setTitlePage(view.state.doc.toString(), key, box.value)),
         keydown: (event) => {
           if (event.isComposing || !["Enter", "ArrowDown", "ArrowUp"].includes(event.key)) return;
@@ -105,7 +109,7 @@ export function createStudio(options: {
 
   // Buttons
 
-  const note = h("div", { class: "note", role: "status" });
+  const slip = createSlip();
   const press = (name: ButtonName, label: string, hint: string, run: () => string | undefined | void) => {
     const button = h(
       "button",
@@ -118,7 +122,7 @@ export function createStudio(options: {
           click: () => {
             const message = run();
             if (name !== "scene") view.focus();
-            say(message ?? "");
+            if (message) slip.say(message);
           },
         },
       },
@@ -164,10 +168,6 @@ export function createStudio(options: {
     ...extraButtons.map(([, button]) => button),
   );
 
-  function say(message: string | HTMLElement) {
-    note.replaceChildren(message);
-  }
-
   async function newScene() {
     const { heading, words } = headingToChange(view.state);
     const scenes = scenesIn(view.state.field(reading).script).map((scene) => readHeading(scene.heading));
@@ -200,8 +200,47 @@ export function createStudio(options: {
     }
   }
 
+  // The cast page
+
+  const text = () => view.state.doc.toString();
+  const cast = createCastPage({
+    edit: (name, details) => changeCast((entries) => editCast(entries, name, details)),
+    move: (from, to) => {
+      changeCast((entries) => moveCast(entries, from, to));
+      cast.focus();
+    },
+    drop: (name) => {
+      changeCast((entries) => dropFromCast(entries, name));
+      cast.focus();
+    },
+  });
+  cast.element.addEventListener("focusin", () => startUndoStep(view));
+  function changeCast(change: (entries: CastEntry[]) => CastEntry[]) {
+    editFront(view, setCastList(text(), change(readCastList(text()))));
+  }
+
+  const switches = (["Script", "Cast"] as const).map((label) =>
+    h("button", { type: "button", class: "switch", on: { click: () => show(label, true) } }, label),
+  );
+  let showing: "Script" | "Cast" = "Script";
+  function show(wanted: "Script" | "Cast", focus = false) {
+    showing = wanted;
+    element.classList.toggle("shows-cast", showing === "Cast");
+    for (const button of switches) button.setAttribute("aria-pressed", String(button.textContent === showing));
+    if (showing === "Cast") updateCast();
+    if (focus) (showing === "Cast" ? cast : view).focus();
+  }
+  const updateCast = () => cast.update(view.state.field(reading).script, readCastList(text()));
+
   // Undo and redo
 
+  /** Undoes or redoes, and shows the page it happened on, so that nothing changes out of sight. */
+  const step = (run: typeof undo) => {
+    const before = JSON.stringify(readCastList(text()));
+    if (!run(view)) return;
+    const page = JSON.stringify(readCastList(text())) === before ? "Script" : "Cast";
+    if (page !== showing) show(page, true);
+  };
   const historyButton = (label: string, path: string, run: typeof undo) =>
     h(
       "button",
@@ -210,7 +249,7 @@ export function createStudio(options: {
         class: "press small",
         "aria-label": label,
         title: label,
-        on: { mousedown: (event) => event.preventDefault(), click: () => run(view) },
+        on: { mousedown: (event) => event.preventDefault(), click: () => step(run) },
       },
       icon(path),
     );
@@ -228,7 +267,7 @@ export function createStudio(options: {
     const key = event.key.toLowerCase();
     if (key !== "z" && key !== "y") return;
     event.preventDefault();
-    (key === "y" || event.shiftKey ? redo : undo)(view);
+    step(key === "y" || event.shiftKey ? redo : undo);
   };
   document.addEventListener("keydown", onKeyDown);
 
@@ -241,7 +280,6 @@ export function createStudio(options: {
     if (!update.docChanged && !update.selectionSet && !update.transactions.length) return;
     refresh();
     if (update.docChanged || update.selectionSet) {
-      if (update.docChanged) say("");
       options.onChange(editor.text(), view.state.selection.main.head);
     }
   }
@@ -252,6 +290,7 @@ export function createStudio(options: {
     updateButtons();
     updateHistory();
     strip.update(script, here(view.state).index);
+    if (showing === "Cast") updateCast();
   }
 
   const sheet = h("div", { class: "sheet" }, front, view.dom);
@@ -266,12 +305,22 @@ export function createStudio(options: {
   const element = h(
     "div",
     { class: "studio" },
-    h("header", { class: "bar" }, ...options.bar.slice(0, 1), undoButton, redoButton, ...options.bar.slice(1)),
+    h(
+      "header",
+      { class: "bar" },
+      ...options.bar.slice(0, 1),
+      h("div", { class: "switches", role: "group", "aria-label": "Show" }, ...switches),
+      undoButton,
+      redoButton,
+      ...options.bar.slice(1),
+    ),
     strip.element,
     desk,
-    h("aside", { class: "bench", "aria-label": "Script buttons" }, ...buttons.values(), note, extras),
+    h("aside", { class: "bench", "aria-label": "Script buttons" }, ...buttons.values(), extras),
+    cast.element,
+    slip.element,
   );
-  say("");
+  show("Script");
   refresh();
   queueMicrotask(() => {
     if (view.state.doc.length === bodyStart(view.state) && !titleBox.value) titleBox.focus();
@@ -284,8 +333,9 @@ export function createStudio(options: {
   return {
     element,
     view,
-    say,
+    say: slip.say,
     destroy() {
+      slip.clear();
       document.removeEventListener("keydown", onKeyDown);
       view.destroy();
     },

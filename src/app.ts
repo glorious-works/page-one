@@ -10,7 +10,6 @@ import { h } from "./ui/dom";
 import { createHome, nameOf } from "./ui/home";
 import { createStatus } from "./ui/status";
 import { createStudio } from "./ui/studio";
-import { theEnd } from "./ui/theEnd";
 
 const root = document.querySelector<HTMLElement>("#app")!;
 
@@ -295,7 +294,7 @@ async function showScript(id: string, mine: number, steal = false) {
     try {
       const name = fileNameFor(titleOf(text), "pdf");
       download((await makePdf(text)) as Uint8Array<ArrayBuffer>, "application/pdf", name);
-      studio.say(theEnd(`“${name}” is in your downloads.`));
+      studio.say(`“${name}” is in your downloads.`, true);
     } catch (error) {
       console.error("Could not make the PDF", error);
       studio.say("The PDF didn’t work. Your words are safe. Try again.");

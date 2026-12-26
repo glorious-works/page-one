@@ -1,4 +1,4 @@
-import { history, historyKeymap, standardKeymap } from "@codemirror/commands";
+import { history, isolateHistory, standardKeymap } from "@codemirror/commands";
 import { EditorState, Text, Transaction } from "@codemirror/state";
 import { EditorView, keymap, type ViewUpdate } from "@codemirror/view";
 import { parse } from "../fountain/parse";
@@ -34,7 +34,8 @@ export function createEditor(options: {
       nameList,
       keys,
       history(),
-      keymap.of([...historyKeymap, ...standardKeymap]),
+      // Ctrl+Z and Ctrl+Y are the studio's: they have to work from the other boxes too.
+      keymap.of([...standardKeymap]),
       look,
       EditorView.lineWrapping,
       // Keeps some of the page in view above and below the line she is writing.
@@ -73,3 +74,6 @@ export function editFront(view: EditorView, change: { from: number; to: number; 
     annotations: [editsFront.of(true), Transaction.userEvent.of("input.type")],
   });
 }
+
+/** Makes whatever is typed next its own step to undo. For moving from one box to another. */
+export const startUndoStep = (view: EditorView) => view.dispatch({ annotations: isolateHistory.of("full") });
