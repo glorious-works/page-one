@@ -48,7 +48,7 @@ To look at it: `npm run dev`, or `npm run serve` for the built app under its liv
 ## Hosting
 Not deployed yet. `Publish` runs only by hand and stops without its secrets. Before the first deploy, in this order:
 1. Done: the name is Page One and the slug is `page-one`.
-2. In `glorious-works/site`: add `/page-one/` to `deploy-exclude.txt`, or the site's next publish deletes the app, and add the slug to the apps skipped by the no-script policy in `static/.htaccess`, or the app's scripts are blocked. Publish the site.
+2. Done: `glorious-works/site` leaves `/page-one/` alone. It's in `deploy-exclude.txt`, or the site's next publish would delete the app, and in the apps skipped by the no-script policy in `static/.htaccess`, or the app's scripts would be blocked.
 3. Set the six `SG_*` secrets as in `glorious-works/until`, with a new deploy key that Stephan imports in SiteGround.
 4. Run Publish, check the live page, then add the push trigger described in `publish.yml`.
 
