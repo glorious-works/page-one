@@ -46,11 +46,10 @@ npm run test:e2e
 To look at it: `npm run dev`, or `npm run serve` for the built app under its live policy.
 
 ## Hosting
-Not deployed yet. `Publish` runs only by hand and stops without its secrets. Before the first deploy, in this order:
-1. Done: the name is Page One and the slug is `page-one`.
-2. Done: `glorious-works/site` leaves `/page-one/` alone. It's in `deploy-exclude.txt`, or the site's next publish would delete the app, and in the apps skipped by the no-script policy in `static/.htaccess`, or the app's scripts would be blocked.
-3. Set the six `SG_*` secrets as in `glorious-works/until`, with a new deploy key that Stephan imports in SiteGround.
-4. Run Publish, check the live page, then add the push trigger described in `publish.yml`.
+Live at `glorious.works/page-one/` since 26 Dec 2026, on SiteGround.
+- **Pushing `main` publishes.** The `Publish` workflow builds the app, copies it to the server and clears SiteGround's cache if anything changed. It also runs by hand from the Actions tab. It doesn't wait for CI, so only push a commit to `main` once its checks have passed.
+- It uses the six `SG_*` secrets on this repo. `SG_DEPLOY_KEY` is this app's own key, imported in SiteGround, so it can be revoked without touching the others.
+- `glorious-works/site` leaves `/page-one/` alone: it's in `deploy-exclude.txt`, or the site's next publish would delete the app, and in the apps skipped by the no-script policy in `static/.htaccess`, or the app's scripts would be blocked. If the slug ever changes, change both there first.
 
 The page is `noindex` until Stephan decides to list it. The colophon at `glorious.works/colophon/` names every AI-made app, so it needs a line when this one goes public.
 

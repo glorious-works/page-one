@@ -1,10 +1,10 @@
 name: Publish
 
 # Builds the app and deploys it to SiteGround at glorious.works/<slug from app.json>/.
-# By hand only, from the Actions tab, until the first deploy: the steps that must come
-# first are in AGENTS.md under Hosting. After that, add a push trigger for main, as in
-# glorious-works/until, so that main is what is live.
+# Runs on every push to main, so that main is what is live, and by hand from the Actions tab.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
