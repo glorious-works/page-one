@@ -1,0 +1,17 @@
+# Claude Code: the shared settings are committed, everything else is local
+.claude/*
+!.claude/settings.json
+
+.impeccable/hook.cache.json
+.impeccable/live/
+
+node_modules/
+out/
+playwright-report/
+test-results/
+*.tsbuildinfo
+.DS_Store
+
+.env
+.env.*
+!.env.example

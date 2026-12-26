@@ -1,0 +1,56 @@
+name: Publish
+
+# Builds the app and deploys it to SiteGround at glorious.works/<slug from app.json>/.
+# By hand only, from the Actions tab, until the first deploy: the steps that must come
+# first are in AGENTS.md under Hosting. After that, add a push trigger for main, as in
+# glorious-works/until, so that main is what is live.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: echo "SLUG=$(node -p "require('./app.json').slug")" >> "$GITHUB_ENV"
+
+      - name: Deploy to SiteGround
+        env:
+          SG_USER: ${{ secrets.SG_USER }}
+          SG_HOST: ${{ secrets.SG_HOST }}
+          SG_PORT: ${{ secrets.SG_PORT }}
+          SG_PATH: ${{ secrets.SG_PATH }}
+          SG_DEPLOY_KEY: ${{ secrets.SG_DEPLOY_KEY }}
+          SG_KNOWN_HOSTS: ${{ secrets.SG_KNOWN_HOSTS }}
+        run: |
+          for v in SG_USER SG_HOST SG_PORT SG_PATH SG_DEPLOY_KEY SG_KNOWN_HOSTS; do
+            if [ -z "${!v}" ]; then echo "::error::Secret $v is not set on this repository; nothing was deployed."; exit 1; fi
+          done
+          # An empty or odd slug would point rsync --delete at the whole site.
+          [[ "$SLUG" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || { echo "::error::Bad slug '$SLUG' in app.json; nothing was deployed."; exit 1; }
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SG_DEPLOY_KEY" > ~/.ssh/deploy
+          printf '%s\n' "$SG_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/deploy ~/.ssh/known_hosts
+          SSH="ssh -p $SG_PORT -i $HOME/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+          rsync -rlcz --delete --itemize-changes \
+            -e "$SSH" out/ "$SG_USER@$SG_HOST:${SG_PATH%/}/$SLUG/" | tee "$RUNNER_TEMP/rsync.log"
+          if [ -s "$RUNNER_TEMP/rsync.log" ]; then
+            echo "Changes deployed; flushing the SiteGround cache."
+            $SSH "$SG_USER@$SG_HOST" 'site-tools-client domain-all update id=1 flush_cache=1'
+          else
+            echo "Nothing new to publish."
+          fi

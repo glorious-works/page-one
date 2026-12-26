@@ -1,0 +1,60 @@
+@font-face {
+  font-family: "League Gothic";
+  src: url("./assets/fonts/league-gothic-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("./assets/fonts/barlow-condensed-latin-500-normal.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Barlow";
+  src: url("./assets/fonts/barlow-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Barlow";
+  src: url("./assets/fonts/barlow-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+
+/* Tokens: keep these the same as the front matter in DESIGN.md. */
+:root {
+  color-scheme: light;
+  --signal: #fec94e;
+  --ink: #1e1e1e;
+  --cobalt: #142a7a;
+  --cobalt-bright: #3a62d0;
+  --tomato: #c83c25;
+  --cream: #fff8e7;
+  --kraft: #f4e8c8;
+  --umber: #655d4b;
+}
+
+body {
+  margin: 0;
+  background: var(--signal);
+  color: var(--ink);
+  font: 400 1.125rem/1.5 "Barlow", system-ui, sans-serif;
+}
+
+main {
+  min-height: 100svh;
+  display: grid;
+  place-content: center;
+}
+
+h1 {
+  margin: 0;
+  font: 400 clamp(5rem, 14vw, 11rem)/0.86 "League Gothic", "Arial Narrow", Impact, sans-serif;
+  text-transform: uppercase;
+}
+
+.stop {
+  color: var(--tomato);
+}
