@@ -1,6 +1,6 @@
 # Page One
 
-A simple place to write scripts and turn them into proper screenplay pages. Page One is a working name.
+A simple place to write scripts and turn them into proper screenplay pages.
 
 It runs entirely in the browser: no account, no server, nothing collected. Scripts are plain [Fountain](https://fountain.io) files.
 

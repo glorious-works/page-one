@@ -1,6 +1,6 @@
 # Product
 
-**Page One** is a working name. The first writer will choose the real one, so the name and address live only in `app.json`.
+The app is called **Page One**, at `glorious.works/page-one/`. The name and address live only in `app.json`.
 
 ## Who it's for
 

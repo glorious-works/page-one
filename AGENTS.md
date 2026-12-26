@@ -1,6 +1,6 @@
 # page-one
 
-A simple screenwriting app for children, made for a Chromebook and hosted at `glorious.works/<slug>/`. "Page One" is a working name: the name, address and description live only in `app.json`. What matters most: the writer's words are never changed or lost, and never leave their computer.
+A simple screenwriting app for children, made for a Chromebook and hosted at `glorious.works/page-one/`. The name, address and description live only in `app.json`. What matters most: the writer's words are never changed or lost, and never leave their computer.
 
 **Read first:** `PRODUCT.md` (who and why), `docs/spec.md` (behaviour, the source of truth), `DESIGN.md` (Signal Matinee, the look).
 
@@ -47,8 +47,8 @@ To look at it: `npm run dev`, or `npm run serve` for the built app under its liv
 
 ## Hosting
 Not deployed yet. `Publish` runs only by hand and stops without its secrets. Before the first deploy, in this order:
-1. Settle the name and slug in `app.json`, since the address follows from it.
-2. In `glorious-works/site`: add `/<slug>/` to `deploy-exclude.txt`, or the site's next publish deletes the app, and add the slug to the apps skipped by the no-script policy in `static/.htaccess`, or the app's scripts are blocked. Publish the site.
+1. Done: the name is Page One and the slug is `page-one`.
+2. In `glorious-works/site`: add `/page-one/` to `deploy-exclude.txt`, or the site's next publish deletes the app, and add the slug to the apps skipped by the no-script policy in `static/.htaccess`, or the app's scripts are blocked. Publish the site.
 3. Set the six `SG_*` secrets as in `glorious-works/until`, with a new deploy key that Stephan imports in SiteGround.
 4. Run Publish, check the live page, then add the push trigger described in `publish.yml`.
 
