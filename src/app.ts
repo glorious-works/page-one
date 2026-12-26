@@ -344,7 +344,28 @@ async function showScript(id: string, mine: number, steal = false) {
   void navigator.storage?.persist?.();
 }
 
+/** Scripts opened from the Files app, once this is installed. */
+async function openLaunched(files: readonly FileSystemHandle[]) {
+  for (const handle of files) {
+    if (handle.kind !== "file") continue;
+    try {
+      await openRead(await readFrom(handle as FileSystemFileHandle));
+    } catch (error) {
+      console.error("Could not open the file", error);
+      goTo(HOME);
+      await showHome(++turn, "We couldn’t open that file. It hasn’t been changed.");
+    }
+  }
+}
+
 export function start() {
   addEventListener("hashchange", () => void showScreen());
   void showScreen();
+  window.launchQueue?.setConsumer(({ files }) => void openLaunched(files));
+  if (import.meta.env.PROD) {
+    // After the first visit everything is on the computer, and it works without wifi.
+    navigator.serviceWorker
+      ?.register(`${import.meta.env.BASE_URL}sw.js`, { updateViaCache: "none" })
+      .catch((error: unknown) => console.warn("This won’t work without wifi yet", error));
+  }
 }

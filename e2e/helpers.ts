@@ -12,7 +12,8 @@ export const button = (page: Page, name: string | RegExp) => page.getByRole("but
 export const savedToFile = (page: Page) => page.getByText("Saved to your file", { exact: true });
 
 /** Fails the test on any error, and on any request that leaves the app's own address. */
-export function watch(page: Page, options: { allow?: RegExp } = {}) {
+export function watch(page: Page, options: { allow?: RegExp; host?: string } = {}) {
+  const { host = "localhost:3221" } = options;
   const problems: string[] = [];
   page.on("console", (message) => {
     if (message.type() === "error" && !options.allow?.test(message.text())) problems.push(message.text());
@@ -20,7 +21,7 @@ export function watch(page: Page, options: { allow?: RegExp } = {}) {
   page.on("pageerror", (error) => problems.push(error.message));
   page.on("request", (request) => {
     const url = new URL(request.url());
-    if (!["blob:", "data:"].includes(url.protocol) && url.host !== "localhost:3221") problems.push(`Request to ${url}`);
+    if (!["blob:", "data:"].includes(url.protocol) && url.host !== host) problems.push(`Request to ${url}`);
   });
   return problems;
 }

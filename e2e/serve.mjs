@@ -1,12 +1,12 @@
 // Serves out/ at the app's address with the security policy from public/.htaccess, as
 // SiteGround does, so tests catch anything the live policy would block.
-// Usage: node e2e/serve.mjs [port]
+// Usage: node e2e/serve.mjs [port] [folder]
 import { createReadStream, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
-import { extname, join, normalize, sep } from "node:path";
+import { extname, join, normalize, resolve, sep } from "node:path";
 
 const HOME = join(import.meta.dirname, "..");
-const ROOT = join(HOME, "out");
+const ROOT = resolve(HOME, process.argv[3] ?? "out");
 const BASE = `/${JSON.parse(readFileSync(join(HOME, "app.json"), "utf8")).slug}`;
 const CSP = /Content-Security-Policy "([^"]+)"/.exec(
   readFileSync(join(HOME, "public", ".htaccess"), "utf8"),
