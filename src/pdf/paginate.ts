@@ -89,25 +89,25 @@ export function paginate(elements: readonly Element[]): Page[] {
     page = { lines: [] };
     row = 0;
   };
-  const place = (block: Block, gap: number) => {
-    const top = row === 0 ? 0 : row + gap;
+  const place = (block: Block) => {
+    const top = row === 0 ? 0 : row + 1;
     for (const line of block.lines) page.lines.push({ ...line, row: top + line.row });
     row = top + block.height;
   };
-  /** Lines left on this page after a gap. */
-  const room = (gap: number) => ROWS - (row === 0 ? 0 : row + gap);
+  /** Lines left on this page, after the blank one that goes between everything. */
+  const room = () => ROWS - (row === 0 ? 0 : row + 1);
   /** Places lines that may carry on over the page, never leaving one on its own. */
-  const flow = (pieces: Piece[], gap: number) => {
+  const flow = (pieces: Piece[]) => {
     let left = pieces;
-    while (left.length > room(gap)) {
-      const fits = Math.min(room(gap), left.length - 2);
+    while (left.length > room()) {
+      const fits = Math.min(room(), left.length - 2);
       if (fits >= 2) {
-        place(stack(left.slice(0, fits)), gap);
+        place(stack(left.slice(0, fits)));
         left = left.slice(fits);
       }
       newPage();
     }
-    place(stack(left), gap);
+    place(stack(left));
   };
 
   elements.forEach((element, i) => {
@@ -119,21 +119,21 @@ export function paginate(elements: readonly Element[]): Page[] {
 
       case "scene": {
         // A heading stays with the start of whatever comes after it.
-        if (room(2) < startHeight(elements, i)) newPage();
+        if (room() < startHeight(elements, i)) newPage();
         const number = plainGlyphs(element.number);
         const width = widthOf(number) * COLUMN;
-        const top = row === 0 ? 0 : row + 2;
+        const top = row === 0 ? 0 : row + 1;
         page.lines.push(
           { kind: "number", row: top, x: ACTION.left - 2 * COLUMN - width, glyphs: number },
           { kind: "number", row: top, x: Math.min(PAGE.width - 0.4 * INCH, RIGHT + 5 * COLUMN) - width, glyphs: number },
         );
-        flow(wrap(glyphsOf(element.words), ACTION.columns).map((line) => at("scene", ACTION.left, line)), 2);
+        flow(wrap(glyphsOf(element.words), ACTION.columns).map((line) => at("scene", ACTION.left, line)));
         break;
       }
 
       case "action": {
         const lines = element.lines.flatMap((words) => wrap(glyphsOf(words), ACTION.columns));
-        flow(lines.map((line) => at("action", ACTION.left, line)), 1);
+        flow(lines.map((line) => at("action", ACTION.left, line)));
         break;
       }
 
@@ -144,8 +144,8 @@ export function paginate(elements: readonly Element[]): Page[] {
           const x = element.kind === "transition" ? RIGHT - width : (ACTION.left + RIGHT - width) / 2;
           return at(element.kind, x, line);
         });
-        if (room(1) < lines.length) newPage();
-        flow(lines, 1);
+        if (room() < lines.length) newPage();
+        flow(lines);
         break;
       }
 
@@ -156,8 +156,8 @@ export function paginate(elements: readonly Element[]): Page[] {
           placeSpeech(element.right);
           break;
         }
-        if (room(1) < block.height) newPage();
-        place(block, 1);
+        if (room() < block.height) newPage();
+        place(block);
         break;
       }
 
@@ -172,18 +172,18 @@ export function paginate(elements: readonly Element[]): Page[] {
     let name = nameLines(speech, CHARACTER);
     for (;;) {
       const whole = [...name, ...speechLines(parts)];
-      if (whole.length <= room(1)) return place(stack(whole), 1);
+      if (whole.length <= room()) return place(stack(whole));
 
       // The name, some of the speech and (MORE) have to fit in what's left of this page.
-      const split = splitSpeech(parts, room(1) - name.length - 1, row === 0);
+      const split = splitSpeech(parts, room() - name.length - 1, row === 0);
       if (split) {
         const more = at("more", CHARACTER.left, plainGlyphs("(MORE)"));
-        place(stack([...name, ...speechLines(split.here), more]), 1);
+        place(stack([...name, ...speechLines(split.here), more]));
         parts = split.later;
         name = nameLines(speech, CHARACTER, true);
       } else if (row === 0) {
         // No room under the name on a whole page: it's a name many lines long.
-        return flow(whole, 1);
+        return flow(whole);
       }
       newPage();
     }
@@ -287,7 +287,7 @@ function startHeight(elements: readonly Element[], index: number): number {
       const own = wrap(glyphsOf(element.words), ACTION.columns).length;
       const next = elements[index + 1]?.kind;
       if (!next || next === "break") return own;
-      return Math.min(ROWS, own + (next === "scene" ? 2 : 1) + startHeight(elements, index + 1));
+      return Math.min(ROWS, own + 1 + startHeight(elements, index + 1));
     }
     case "action": {
       const count = element.lines.reduce((sum, words) => sum + wrap(glyphsOf(words), ACTION.columns).length, 0);

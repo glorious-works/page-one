@@ -17,7 +17,7 @@ const filler = (lines: number) => Array.from({ length: Math.ceil(lines / 2) }, (
 
 test("the sample fits on one page, laid out like a screenplay", () => {
   const [page, ...others] = pagesOf(sample);
-  expect(others.length).toBe(1);
+  expect(others.length).toBe(0);
   const find = (text: string) => page!.lines.find((line) => textOf(line.glyphs) === text)!;
   expect(find("INT.KITCHEN.DAY").x).toBe(108);
   expect(find("(gasping)").x).toBeCloseTo(223.2);

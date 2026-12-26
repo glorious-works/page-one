@@ -24,7 +24,7 @@ The document is always [Fountain](https://fountain.io/syntax) text, and the edit
 - A line holding only one space counts as blank, and extra blank lines are fine. `ALL laugh` is action, because it isn't all capitals.
 - `The cat runs off`, typed straight under a speech, is dialogue, as in every Fountain app. The layout is what shows her that, and the Action button fixes it in one press.
 - Anything that isn't clearly one of Fountain's marks is left alone: `!!!`, `>:(`, `#1 fan` and a `/*` or `[[` that is never closed all stay on the page and print. A title page needs a key other apps use (Title, Credit, Author, Source, Draft date, Contact, Copyright, Revision), so a script can begin "Suddenly: a bang".
-- Fountain's sections (`# `), synopses (`= `), notes and comments show on the page in a quieter colour and aren't printed. Lyrics (`~`) print in italics.
+- Fountain's sections (`# `), synopses (`= `), notes and comments show on the page in a quieter colour and aren't printed. A single `!` straight before a word is Fountain's mark for action, so `!wow` prints as `wow`. Lyrics (`~`) print in italics.
 - Opening a file and saving it untouched gives back exactly the same text, including its line endings.
 
 ## 2. Writing
@@ -99,7 +99,7 @@ One button makes a file. No print window, no options screen. Ctrl+P does the sam
 
 - 1in top and bottom. Page numbers top right with a full stop, starting from 2 on the second page of script. Title and cast pages have no number.
 - Scenes are numbered in both margins, following any numbers already in the file.
-- Two blank lines before a scene heading and one before anything else, however many are in the file.
+- One blank line between everything, however many are in the file.
 - Two speeches at once: 27 characters each, side by side. If they are too tall for that, one follows the other.
 - **Page breaks:** a scene heading, character name or direction is never the last thing on a page. Dialogue splits only between sentences, leaving at least two lines on each side, with `(MORE)` below and `NAME (CONT'D)` above the rest. A speech over half a page long with no full stops, which happens, may split between any two lines, or it would leave most of a page empty.
 - Title page: title and author, and none at all if both are empty. Anything else on a file's title page, such as an address, stays in the file and isn't printed.
@@ -132,7 +132,7 @@ Automated, against the built app under its live security policy:
 - Reloading in the middle of a sentence brings back every character typed more than a second earlier.
 - A failed save shows the failure and keeps the text.
 - The PDF of the sample has the expected pages, contains the emoji and `♪`, and no page ends on a heading or a name. Long generated scripts exercise dialogue splits.
-- Whatever is typed and pressed at random, no letter is missing from the page or the print, and undoing it all gives back an empty page.
+- Whatever is typed and pressed at random, no letter is missing from the page or the print, and undoing it all gives back an empty page. The exceptions are Fountain's own marks, which have their own test.
 - With the network off after a first visit, the app opens, edits and makes a PDF.
 - No request leaves the app's own address.
 

@@ -74,9 +74,32 @@ test("no letter is ever lost, on the page or in print, whatever is typed and pre
     // the marks that style words or end a page.
     if (!/\/\*[^]*\*\//.test(desk.text)) {
       const printed = pagesOf(desk.text).flatMap((page) => page.lines.map((line) => textOf(line.glyphs)));
-      expect(lost(typed.replace(/[*_=!#]/g, ""), printed.join("")), `printing ${session}`).toBe("");
+      expect(lost(typed.replace(/[*_=]/g, ""), printed.join("")), `printing ${session}`).toBe("");
     }
     while (desk.undo());
     expect(desk.text, `undoing seed ${seed}`).toBe("");
   }
+});
+
+// The random words above leave these out, because they are the exceptions: marks that Fountain
+// itself gives a meaning to. They stay in the script, but not all of them print.
+test("only Fountain's own marks are kept out of the print", () => {
+  const typed = (words: string) => {
+    const desk = new Desk();
+    desk.type(words);
+    return [desk.text, pagesOf(desk.text).flatMap((page) => page.lines.map((line) => textOf(line.glyphs))).join("")];
+  };
+  expect(typed("!wow")).toEqual(["!wow", "wow"]);
+  expect(typed("# hello")).toEqual(["# hello", ""]);
+  expect(typed("= hello")).toEqual(["= hello", ""]);
+  for (const words of ["!!! wow", "#1 fan", "=3 cats", "@me", ">:(", "2 * 3 * 4"]) expect(typed(words)).toEqual([words, words]);
+});
+
+test("a forced action mark goes when the line becomes a name, and undo brings it back", () => {
+  const desk = new Desk();
+  desk.type("!wow");
+  pressCharacter(desk);
+  expect(desk.text).toBe("WOW");
+  desk.undo();
+  expect(desk.text).toBe("!wow");
 });

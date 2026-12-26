@@ -66,7 +66,7 @@ test("the sample comes out as a real screenplay", async ({ page }) => {
   expect(pdf.fonts).toEqual(["/CourierPrime-Bold", "/CourierPrime-Regular"]);
 
   const [title, script, ...others] = pdf.pages;
-  expect(others.length).toBe(1);
+  expect(others.length).toBe(0);
   expect(title!.items[0]!.text).toBe("The Last Biscuit");
   expect([script!.width, script!.height].map(Math.round)).toEqual([595, 842]);
 
@@ -76,10 +76,8 @@ test("the sample comes out as a real screenplay", async ({ page }) => {
   expect(find("(gasping)").left).toBeCloseTo(3.1, 1);
   expect(find("EXCUSE ME!").left).toBeCloseTo(2.5, 1);
   // The emoji and the music notes are pictures, because the font has neither.
-  expect(script!.pictures + others[0]!.pictures).toBe((sample.match(/♪|\p{Extended_Pictographic}/gu) ?? []).length);
-  // The second page of script is the first with a number.
-  expect(script!.items.some(({ top }) => top < 0.9)).toBe(false);
-  expect(others[0]!.items.filter(({ top }) => top < 0.9).map(({ text }) => text)).toEqual(["2."]);
+  expect(script!.pictures).toBe((sample.match(/♪|\p{Extended_Pictographic}/gu) ?? []).length);
+  expect(script!.items.at(-1)!.text).toBe("THE END");
 
   await expect(page.getByText("The end", { exact: true })).toBeVisible();
   await expect(page.getByRole("status")).toContainText("“The Last Biscuit.pdf” is in your downloads.");
@@ -114,6 +112,8 @@ test("a long speech carries on over the page", async ({ page }) => {
   const { pages } = await makePdf(page);
   const words = pages.map(({ items }) => items.map((item) => item.text));
   expect(words.length).toBe(2);
+  // The second page of script is the first with a number.
+  expect(pages.map(({ items }) => items.filter(({ top }) => top < 0.9).map(({ text }) => text))).toEqual([[], ["2."]]);
   expect(words[0]!.at(-1)).toBe("(MORE)");
   expect(words[1]!.slice(0, 2)).toContain("BO (CONT’D)");
   const all = words.flat().join(" ");
