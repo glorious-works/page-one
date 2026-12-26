@@ -305,6 +305,8 @@ async function showScript(id: string, mine: number, steal = false) {
   }
 
   async function fix(state: SaveState) {
+    // The button that was pressed goes once it has worked, so the cursor goes back to the script.
+    if (document.activeElement?.closest(".problem")) studio.view.focus();
     if (state !== "file-changed") return save();
     const other = await keeper!.otherVersion().catch(() => undefined);
     // It has gone back to how it was, so an ordinary save will do.

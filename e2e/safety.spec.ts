@@ -178,3 +178,20 @@ test("without a save window, Save downloads the file and Open uses a file choose
   await (await chooser).setFiles({ name: "other.fountain", mimeType: "text/plain", buffer: Buffer.from("INT. ATTIC") });
   await expect(editor(page)).toContainText("INT. ATTIC");
 });
+
+test("typing goes on in the same place after pressing Save, or missing a button", async ({ page }) => {
+  await fakeFileWindows(page);
+  await startScript(page);
+  await editor(page).click();
+  await page.keyboard.type("One");
+  await button(page, "Save").click();
+  await expect(savedToFile(page)).toBeVisible();
+  await page.keyboard.type(" two");
+  // The bench, below the last button.
+  await page.mouse.click(1150, 700);
+  await page.keyboard.type(" three");
+  // The gap at the edge of the page.
+  await page.mouse.click(226, 400);
+  await page.keyboard.type(" four");
+  await expect.poll(async () => (await kept(page))[0]?.text).toBe("One two three four");
+});

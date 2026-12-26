@@ -117,8 +117,6 @@ export function createStudio(options: {
         type: "button",
         class: "press tool",
         on: {
-          // Keeps the cursor where it is in the script.
-          mousedown: (event) => event.preventDefault(),
           click: () => {
             const message = run();
             if (name !== "scene") view.focus();
@@ -149,7 +147,6 @@ export function createStudio(options: {
         type: "button",
         class: "press extra",
         on: {
-          mousedown: (event) => event.preventDefault(),
           click: () => {
             toggleExtension(view, extension);
             view.focus();
@@ -249,7 +246,7 @@ export function createStudio(options: {
         class: "press small",
         "aria-label": label,
         title: label,
-        on: { mousedown: (event) => event.preventDefault(), click: () => step(run) },
+        on: { click: () => step(run) },
       },
       icon(path),
     );
@@ -312,7 +309,7 @@ export function createStudio(options: {
       h("div", { class: "switches", role: "group", "aria-label": "Show" }, ...switches),
       undoButton,
       redoButton,
-      ...options.bar.slice(1),
+      h("div", { class: "bar-end" }, ...options.bar.slice(1)),
     ),
     strip.element,
     desk,
@@ -320,6 +317,12 @@ export function createStudio(options: {
     cast.element,
     slip.element,
   );
+  // Pressing Save, or missing a button and hitting the bench, mustn't take the cursor away: she
+  // would go on typing and nothing would appear. Boxes and the page itself still take it.
+  element.addEventListener("mousedown", (event) => {
+    const { target } = event;
+    if (target instanceof Element && !target.closest("input, textarea, label, .cm-editor")) event.preventDefault();
+  });
   show("Script");
   refresh();
   queueMicrotask(() => {

@@ -2,7 +2,7 @@ import { EditorSelection, Prec, type EditorState, type Extension, type Transacti
 import { keymap, type EditorView } from "@codemirror/view";
 import { capitals, looksLikeCue, nameKey } from "../fountain/names";
 import { charactersIn, isSpoken } from "../fountain/parse";
-import { capitalName } from "./capitals";
+import { capitalName, remember } from "./capitals";
 import { here, reading, setIntent, visibleSpan, type Target } from "./reading";
 import { freshLine, resize, spaceAround } from "./space";
 
@@ -11,6 +11,9 @@ export const laidOut = { userEvent: "input.layout", scrollIntoView: true, sequen
 
 /** Things children write in capitals that nobody says. Only affects what Enter does next. */
 const NOT_A_NAME = /^(the end|end|fin|later|meanwhile|suddenly|blackout|interval|intermission)$/i;
+
+/** `cut to:` on a line of its own, typed without the capitals Fountain needs. */
+const JUMP = /^(?:(?:smash |jump |match )?cut|fade|dissolve) to:$/i;
 
 /** Whether pressing Enter after this line should go on to what they say. */
 export function readsAsNewCue(text: string): boolean {
@@ -137,12 +140,18 @@ export function enter(target: Target): boolean {
     if (known) return send(...toSpeech(state, index, writtenName(known.name)));
     if (readsAsNewCue(words)) return send(...toSpeech(state, index));
   }
+  const isJump = line.kind === "action" && isAfterBlank(state, index) && JUMP.test(words.trim());
+  if (isJump) remember(capitals(line.text), line.text);
 
   const space = spaceAround(read, index);
   // The blank line at the very end of a file is there already, so it is the new line.
   const isFileEnd = !space.below && space.to - space.from === 1;
   const { change, first } = resize(space, isFileEnd ? 1 : space.empty.length + 1);
-  return send({ changes: change, selection: { anchor: first } });
+  return send(
+    // The same length in capitals, so everything after it stays where it is.
+    ...(isJump ? [{ changes: { from: line.from, to: lineEnd, insert: capitals(line.text) } }] : []),
+    { changes: change, selection: { anchor: first } },
+  );
 }
 
 /** The space that ends just above a line with words on it. */

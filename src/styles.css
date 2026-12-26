@@ -148,6 +148,7 @@ ul {
   background: var(--cream);
   color: var(--ink);
   box-shadow: 0 var(--edge) 0 var(--ink);
+  white-space: nowrap;
   font: 600 1.125rem/1.2 var(--interface);
   text-align: center;
   text-decoration: none;
@@ -221,6 +222,7 @@ ul {
   background: var(--cream);
   font: 400 1.1875rem/1.5 var(--script);
   cursor: text;
+  container-type: inline-size;
 }
 
 /* Title page */
@@ -281,10 +283,12 @@ ul {
   white-space: pre-line;
 }
 
-/* The script. Widths are in characters, the same as on the printed page. */
+/* The script. Widths are in characters, the same as on the printed page. Where there isn't
+   room for the whole page the indents shrink, and the letters stay the same size. */
 
 .sheet .cm-editor {
-  --margin: 66px;
+  --margin: clamp(36px, 8.4cqi, 66px);
+  --col: min(1ch, (100cqi - var(--margin) - 24px) / 60);
   outline: none;
 }
 .sheet .cm-scroller {
@@ -297,8 +301,8 @@ ul {
 }
 .sheet .cm-line {
   position: relative;
-  padding: 0 0 0 var(--margin);
-  max-width: calc(var(--margin) + 57ch);
+  padding: 0 12px 0 var(--margin);
+  max-width: calc(var(--margin) + 57ch + 12px);
 }
 .sheet .cm-line::selection,
 .sheet .cm-line ::selection {
@@ -312,7 +316,7 @@ ul {
 
 .sheet .is-scene {
   max-width: none;
-  margin: 6px 40px 4px calc(var(--margin) - 14px);
+  margin: 6px calc(var(--margin) - 26px) 4px calc(var(--margin) - 14px);
   padding: 5px 14px 3px;
   border-radius: 6px;
   background: var(--cobalt);
@@ -323,15 +327,15 @@ ul {
 }
 
 .sheet .is-character {
-  padding-left: calc(var(--margin) + 22ch);
+  padding-left: calc(var(--margin) + 22 * var(--col));
 }
 .sheet .is-direction {
-  padding-left: calc(var(--margin) + 16ch);
-  max-width: calc(var(--margin) + 41ch);
+  padding-left: calc(var(--margin) + 16 * var(--col));
+  max-width: calc(var(--margin) + 41ch + 12px);
 }
 .sheet .is-dialogue {
-  padding-left: calc(var(--margin) + 10ch);
-  max-width: calc(var(--margin) + 45ch);
+  padding-left: calc(var(--margin) + 10 * var(--col));
+  max-width: calc(var(--margin) + 45ch + 12px);
 }
 .sheet .is-transition {
   text-align: right;
@@ -372,25 +376,25 @@ ul {
 
 /* Two speeches at once: each keeps to its own half, as on the printed page. */
 .sheet .is-left.is-character {
-  padding-left: calc(var(--margin) + 7ch);
+  padding-left: calc(var(--margin) + 7 * var(--col));
 }
 .sheet .is-left.is-direction {
-  padding-left: calc(var(--margin) + 4ch);
+  padding-left: calc(var(--margin) + 4 * var(--col));
 }
 .sheet .is-left.is-dialogue {
   padding-left: var(--margin);
 }
 .sheet .is-left {
-  max-width: calc(var(--margin) + 28ch);
+  max-width: calc(var(--margin) + 28 * var(--col));
 }
 .sheet .is-right.is-character {
-  padding-left: calc(var(--margin) + 37ch);
+  padding-left: calc(var(--margin) + 37 * var(--col));
 }
 .sheet .is-right.is-direction {
-  padding-left: calc(var(--margin) + 34ch);
+  padding-left: calc(var(--margin) + 34 * var(--col));
 }
 .sheet .is-right.is-dialogue {
-  padding-left: calc(var(--margin) + 30ch);
+  padding-left: calc(var(--margin) + 30 * var(--col));
 }
 .sheet .is-right.is-character::after {
   content: "both at once";
@@ -404,7 +408,7 @@ ul {
 .sheet .is-here::before {
   content: "";
   position: absolute;
-  left: 18px;
+  left: max(4px, calc(var(--margin) - 48px));
   top: 0.15em;
   bottom: 0.25em;
   width: 10px;
@@ -412,7 +416,7 @@ ul {
   background: var(--tomato);
 }
 .sheet .is-scene.is-here::before {
-  left: calc(32px - var(--margin));
+  left: -34px;
 }
 /* Unless she is up in the title. */
 .studio:has(.front input:focus) .is-here::before {
@@ -459,6 +463,16 @@ ul {
 .name-list .cm-completionDetail {
   margin: 0;
   font: 500 1rem/1 var(--hint);
+}
+
+/* The first name has the key that takes it, until she moves down the list herself. */
+.name-list > ul:not(:has([aria-selected])) > li:first-child::after {
+  content: "tab";
+  margin-left: auto;
+  padding: 0 6px 1px;
+  border: 1.5px solid var(--ink);
+  border-radius: 5px;
+  font: 500 0.9375rem/1.2 var(--hint);
 }
 
 /* Scenes, as film. */
@@ -521,6 +535,8 @@ ul {
   padding: 10px 20px 14px;
   border-radius: 0 0 6px 6px;
   background: var(--ink) url("./assets/sprockets.svg") 0 0 / 100% 22px local;
+  /* Stretches the holes a little, so that a whole number fit. */
+  background-repeat: no-repeat round;
 }
 .frames {
   display: grid;
@@ -577,6 +593,7 @@ ul {
 
 .bench {
   grid-area: bench;
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -624,6 +641,7 @@ ul {
 /* Script or cast. The dark half is the one showing. */
 
 .switches {
+  flex: none;
   display: flex;
   margin-bottom: 4px;
   border: 2px solid var(--ink);
@@ -743,11 +761,17 @@ ul {
 
 /* Whether her work is safe. */
 
+.bar-end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-left: auto;
+}
 .status {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-left: auto;
   line-height: 1.2;
 }
 .problem:empty {
@@ -757,7 +781,6 @@ ul {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-left: auto;
   padding: 2px 6px 2px 12px;
   border: 2px solid var(--ink);
   border-radius: 14px;
@@ -1066,6 +1089,95 @@ legend,
   color: var(--cream);
   font: 700 1.1875rem/1.5 var(--script);
   overflow-wrap: anywhere;
+}
+
+/* A short window, as on a small Chromebook: all eight buttons still fit. */
+@media (max-height: 700px) {
+  .bench {
+    gap: 4px;
+  }
+  .tool,
+  .extra {
+    min-height: 52px;
+    padding: 2px 14px 3px;
+  }
+  .extras {
+    gap: 4px;
+    padding-top: 4px;
+  }
+}
+
+@media (max-width: 1180px) {
+  .studio {
+    grid-template-columns: 156px minmax(0, 1fr) 210px;
+    column-gap: 12px;
+    padding: 0 14px;
+  }
+  .bar {
+    flex-wrap: wrap;
+  }
+  .film {
+    padding-inline: 16px;
+  }
+}
+
+/* A narrow window, or a wide one zoomed in: the buttons go along the top and the page gets the
+   whole width. */
+@media (max-width: 940px) {
+  .studio {
+    grid-template: "bar" auto "bench" auto "desk" minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .bar {
+    padding-bottom: 6px;
+  }
+  .strip {
+    display: none;
+  }
+  .bench,
+  .extras {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+  .bench {
+    overflow: auto hidden;
+    padding-bottom: 8px;
+  }
+  .extras {
+    display: flex;
+    padding: 0;
+  }
+  .tool,
+  .extra {
+    width: auto;
+    min-height: 44px;
+    padding: 4px 12px;
+  }
+  .tool-hint,
+  .extras-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .shows-cast .cast {
+    grid-row: 2 / -1;
+    grid-column: 1;
+  }
+  .cast-list {
+    grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+  }
+}
+/* Too short to scroll the page inside the window, so the whole window scrolls instead. */
+@media (max-width: 940px) and (max-height: 480px) {
+  .studio {
+    height: auto;
+    min-height: 100dvh;
+  }
+  .desk {
+    overflow: visible;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

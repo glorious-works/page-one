@@ -63,7 +63,7 @@ export function createStatus(onFix: (state: SaveState) => void) {
     loud.dataset.state = state;
     loud.replaceChildren(
       icon(ICONS.problem),
-      h("p", {}, h("strong", {}, words), " ", detail),
+      h("p", {}, h("strong", {}, `${words}.`), " ", detail),
       h("button", { type: "button", class: "press small", on: { click: () => onFix(state) } }, button),
     );
   };

@@ -86,16 +86,22 @@ const PROMPTS: Partial<Record<string, string>> = {
   dialogue: "What do they say?",
 };
 
+/** What an empty line asks. Only where a new scene comes next does it point to the button. */
+function onBlank(state: EditorState, index: number): string {
+  if (state.doc.length === bodyStart(state)) return "Press Scene to begin, or just write.";
+  const { lines } = state.field(reading).script;
+  const before = lines.slice(0, index).findLast((line) => line.kind !== "blank");
+  return before?.kind === "transition" ? "Press Scene to say where." : "What happens?";
+}
+
 /** The marker beside the line she is on, and its question while it's empty. */
 function current(state: EditorState): DecorationSet {
-  const { line } = here(state);
+  const { line, index } = here(state);
   const looks: Range<Decoration>[] = [Decoration.line({ class: "is-here" }).range(line.from)];
   const [from, to] = visibleSpan(line);
   const prompt = line.text.slice(from, to).trim() === "" ? PROMPTS[line.kind] : undefined;
   if (prompt) {
-    const isNew = state.doc.length === bodyStart(state);
-    const text = isNew && line.kind === "blank" ? "Press Scene to begin, or just write." : prompt;
-    looks.push(Decoration.widget({ widget: new Ghost(text, "prompt"), side: 1 }).range(line.from + from));
+    looks.push(Decoration.widget({ widget: new Ghost(line.kind === "blank" ? onBlank(state, index) : prompt, "prompt"), side: 1 }).range(line.from + from));
   } else if (/^\s*\(\s*\)\s*$/.test(line.text)) {
     looks.push(
       Decoration.widget({ widget: new Ghost("how?", "prompt"), side: 1 }).range(line.from + line.text.indexOf("(") + 1),

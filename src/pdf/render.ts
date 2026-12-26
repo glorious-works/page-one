@@ -146,8 +146,9 @@ async function paint(glyph: Glyph): Promise<ArrayBuffer> {
   context.font = `${glyph.italic ? "italic " : ""}${glyph.bold ? "700 " : ""}${FONT_SIZE}px "Courier Prime", "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", monospace`;
   context.fillStyle = "#000";
   context.textAlign = "center";
-  // Squeezed only if it's wider than its space, so nothing is cut off at the sides.
-  const squeeze = Math.min(1, width / context.measureText(glyph.text).width);
+  // Squeezed if it's wider than its space. Emoji are drawn a little small, because at full size
+  // they touch the line above.
+  const squeeze = Math.min(glyph.columns === 2 ? 0.88 : 1, width / context.measureText(glyph.text).width);
   context.translate(width / 2, LINE);
   context.scale(squeeze, squeeze);
   context.fillText(glyph.text, 0, 0);

@@ -103,3 +103,11 @@ test("undo and redo go back and forward through layout as well as words", () => 
   while (desk.redo());
   expect(desk.text).toBe("INT. SHED\n\n");
 });
+
+test("cut to: typed by hand is laid out like the button's, and one undo gives it back", () => {
+  const desk = new Desk("The end of a scene.\n\n|").type("cut to:\n");
+  expect(desk.toString()).toBe("The end of a scene.\n\nCUT TO:\n\n|");
+  desk.undo();
+  expect(desk.text).toContain("cut to:");
+  expect(new Desk().type("she talks to:\n").text).toContain("she talks to:");
+});
