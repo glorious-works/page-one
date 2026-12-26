@@ -45,7 +45,7 @@ export interface Studio {
   element: HTMLElement;
   view: EditorView;
   /** Shows a short message by the buttons, until she writes something. */
-  say(message: string): void;
+  say(message: string | HTMLElement): void;
   destroy(): void;
 }
 
@@ -105,7 +105,7 @@ export function createStudio(options: {
 
   // Buttons
 
-  const note = h("p", { class: "note", role: "status" });
+  const note = h("div", { class: "note", role: "status" });
   const press = (name: ButtonName, label: string, hint: string, run: () => string | undefined | void) => {
     const button = h(
       "button",
@@ -164,9 +164,8 @@ export function createStudio(options: {
     ...extraButtons.map(([, button]) => button),
   );
 
-  function say(message: string) {
-    note.textContent = message;
-    note.hidden = !message;
+  function say(message: string | HTMLElement) {
+    note.replaceChildren(message);
   }
 
   async function newScene() {

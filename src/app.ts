@@ -1,5 +1,7 @@
 import app from "../app.json" with { type: "json" };
-import { chooseFile, mayWrite, readFrom, readIfChanged, type ReadFile } from "./store/files";
+import { makePdf } from "./pdf/makePdf";
+import { fileNameFor } from "./lib/fileName";
+import { chooseFile, download, mayWrite, readFrom, readIfChanged, type ReadFile } from "./store/files";
 import { Keeper, setAside, titleOf, type SaveState } from "./store/keeper";
 import { library, newScript, type SavedScript } from "./store/library";
 import { claim } from "./store/windows";
@@ -8,6 +10,7 @@ import { h } from "./ui/dom";
 import { createHome, nameOf } from "./ui/home";
 import { createStatus } from "./ui/status";
 import { createStudio } from "./ui/studio";
+import { theEnd } from "./ui/theEnd";
 
 const root = document.querySelector<HTMLElement>("#app")!;
 
@@ -248,11 +251,13 @@ async function showScript(id: string, mine: number, steal = false) {
 
   const status = createStatus((state) => void fix(state));
   const saveButton = h("button", { type: "button", class: "press", on: { click: () => void save() } }, "Save");
+  const pdfButton = h("button", { type: "button", class: "press main", on: { click: () => void print() } }, "Make a PDF");
   const bar = [
     h("button", { type: "button", class: "press", on: { click: () => goTo(HOME) } }, "My scripts"),
     status.quiet,
     status.loud,
     saveButton,
+    pdfButton,
   ];
   const studio = createStudio({
     text: script.text,
@@ -280,6 +285,26 @@ async function showScript(id: string, mine: number, steal = false) {
     }
   }
 
+  let isMaking = false;
+  async function print() {
+    if (isMaking) return;
+    const { text } = script!;
+    if (!text.trim()) return studio.say("There’s nothing to print yet.");
+    isMaking = true;
+    pdfButton.textContent = "Making it…";
+    try {
+      const name = fileNameFor(titleOf(text), "pdf");
+      download((await makePdf(text)) as Uint8Array<ArrayBuffer>, "application/pdf", name);
+      studio.say(theEnd(`“${name}” is in your downloads.`));
+    } catch (error) {
+      console.error("Could not make the PDF", error);
+      studio.say("The PDF didn’t work. Your words are safe. Try again.");
+    } finally {
+      isMaking = false;
+      pdfButton.textContent = "Make a PDF";
+    }
+  }
+
   async function fix(state: SaveState) {
     if (state !== "file-changed") return save();
     const other = await keeper!.otherVersion().catch(() => undefined);
@@ -292,9 +317,12 @@ async function showScript(id: string, mine: number, steal = false) {
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "s") return;
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+    // Printing the screen would only print the buttons, so Ctrl+P makes the PDF instead.
+    const run = { s: save, p: print }[event.key.toLowerCase()];
+    if (!run) return;
     event.preventDefault();
-    if (!document.querySelector("dialog[open]")) void save();
+    if (!document.querySelector("dialog[open]")) void run();
   };
   document.addEventListener("keydown", onKeyDown);
   clearAway = () => {
