@@ -1029,7 +1029,7 @@ legend,
   padding: 8px 14px;
   border: 2px solid var(--ink);
   border-radius: 8px;
-  background: #fff8e7;
+  background: var(--cream);
   color: var(--ink);
   font: 400 1.1875rem/1.4 var(--script);
 }

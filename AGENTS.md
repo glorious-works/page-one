@@ -8,11 +8,17 @@ A simple screenwriting app for children, made for a Chromebook and hosted at `gl
 
 ## Key files
 - `app.json`: name, slug and description. `vite.config.ts` fills them into `index.html` and writes the manifest.
-- `src/main.ts`, `src/styles.css`: a placeholder page until the first build. The tokens in `styles.css` match DESIGN.md's front matter.
-- `src/lib/fileName.ts`: suggested file names.
+- `src/app.ts`: the screens, and opening, saving and closing scripts. `src/ui/` draws them, with plain DOM (`dom.ts`).
+- `src/fountain/`: reads scripts. `parse.ts` is the one parser, and everything else asks it. `cast.ts` and `front.ts` read and write the cast list and title page.
+- `src/editor/`: the page she writes on. `keys.ts` is what Enter and Tab do, `buttons.ts` the six buttons, `rules.ts` what happens as she types, `look.ts` how it's drawn. `testDesk.ts` runs it all without a browser.
+- `src/store/`: `keeper.ts` decides when and where a script is saved, and what the status says. `library.ts` is IndexedDB, `files.ts` the computer's files.
+- `src/pdf/`: `paginate.ts` works out the pages, and `render.ts` draws them.
+- `src/sw.js`: the service worker. `vite.config.ts` gives it the list of files.
+- `src/styles.css`: the tokens at the top match DESIGN.md's front matter.
+- `src/lib/fileName.ts`: suggested file names. `src/lib/textFile.ts`: keeps a file's line endings as they were.
 - `src/fixtures/`: made-up sample scripts for tests.
 - `public/.htaccess`: the live security policy. `e2e/serve.mjs` reads it, so browser tests run under the same one.
-- `public/sunburst.svg`, `public/favicon.*`, `public/apple-touch-icon.png`: the Glorious Works mark, standing in until the app has its own icon. Masters are in `glorious-works/brand`: never edit the copies.
+- `public/sunburst.svg`, `public/favicon.*`, `public/apple-touch-icon.png`: the Glorious Works mark, standing in until the app has its own icon. Masters are in `glorious-works/brand`: never edit the copies. `tools/make_icons.mjs` draws `public/icon-*.png` from the sunburst.
 - `src/assets/fonts/`, `public/OFL-*.txt`: self-hosted fonts and their licences.
 - `tools/cloud_setup.sh`: prepares a cloud session, from the SessionStart hook in `.claude/settings.json`. Does nothing on a laptop.
 
@@ -21,6 +27,10 @@ A simple screenwriting app for children, made for a Chromebook and hosted at `gl
 - **No AI features, no analytics, no third-party requests.** Leave out the GoatCounter pixel the sibling apps carry.
 - **Playwright uses the Chrome already installed** and never downloads one, because cloud sessions can't reach Playwright's download host. Don't add `playwright install`.
 - Fix a policy violation in the code before loosening `public/.htaccess`.
+- **Test her words, not just the layout.** `src/editor/everyWord.test.ts` types and presses at random and checks that no letter goes missing. If it fails, that's the bug to fix first.
+- Tests can't click the computer's own file windows, so `e2e/helpers.ts` answers for them with real files in the browser's private storage.
+- Other Glorious Works apps share the browser's storage for `glorious.works`, so anything stored needs a name of its own.
+- After the first visit the installed app runs from the service worker. `npm run dev` has none. With `npm run serve`, close every tab to see a new build.
 - Commits are authored as `Glorious Works <hello@glorious.works>`: check with `git log -1 --format='%an <%ae>'` before pushing. Work on a branch and open a PR. PRs are merged on the laptop with `git merge --ff-only` on `main`, then pushed, never with GitHub's merge button, which would author the commit as whoever clicks it.
 - On the laptop, push with `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push`.
 

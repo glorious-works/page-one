@@ -23,11 +23,13 @@ The document is always [Fountain](https://fountain.io/syntax) text, and the edit
 - Copes with how children type. `src/fixtures/the-last-biscuit.fountain` is a model of it: `INT.KITCHEN.DAY` and `INT. HALLWAY. DAY` are scene headings, `ROBOT  2` and `ROBOT 2 ` are the same character as `ROBOT 2`, and names can contain numbers.
 - A line holding only one space counts as blank, and extra blank lines are fine. `ALL laugh` is action, because it isn't all capitals.
 - `The cat runs off`, typed straight under a speech, is dialogue, as in every Fountain app. The layout is what shows her that, and the Action button fixes it in one press.
-- Opening a file and saving it untouched gives back exactly the same text.
+- Anything that isn't clearly one of Fountain's marks is left alone: `!!!`, `>:(`, `#1 fan` and a `/*` or `[[` that is never closed all stay on the page and print. A title page needs a key other apps use (Title, Credit, Author, Source, Draft date, Contact, Copyright, Revision), so a script can begin "Suddenly: a bang".
+- Fountain's sections (`# `), synopses (`= `), notes and comments show on the page in a quieter colour and aren't printed. Lyrics (`~`) print in italics.
+- Opening a file and saving it untouched gives back exactly the same text, including its line endings.
 
 ## 2. Writing
 
-One page that lays itself out as she types. There is no separate preview.
+One page that lays itself out as she types. There is no separate preview. Boxes for the title and her name are at the top of the page, as on a real script, and are kept in Fountain's title page. The title page and cast list never show as raw text.
 
 **Pressing Enter does the expected thing:**
 
@@ -39,9 +41,14 @@ One page that lays itself out as she types. There is no separate preview.
 | Direction | Dialogue |
 | Dialogue | A new line, ready to become anything |
 
-Shift+Enter keeps going in the same block. The blank lines Fountain needs are put in for her. Tab on an empty line starts a character name.
+Shift+Enter keeps going in the same block. The blank lines Fountain needs are put in for her.
 
-**Buttons**, which also work on the line she's already on:
+- Enter on a line in capitals that reads like a name, or on a name already in the script, goes on to what they say. One ending in punctuation, or a line like THE END, stays as action.
+- Enter on a name or speech she hasn't started changes her mind about it, and gives an ordinary line.
+- Enter in the middle of a line splits it in two, and at the start of one makes room above.
+- Tab on an empty line starts a character name. In a speech she hasn't started, it starts a direction.
+
+**Buttons**, which also work on the line she's already on. With the cursor inside a line, a button changes that line. At the end of a finished line it starts the next one, because that's what she means there. Two things are about the line itself even from its end: Action on something typed straight under a speech or on a name with nothing said, and Character on a line that can only be a name. Turning a line back into action gives back her own capitals.
 
 | Button | Explained as | Does |
 |---|---|---|
@@ -53,27 +60,32 @@ Shift+Enter keeps going in the same block. The blank lines Fountain needs are pu
 | Cut to | Jump to a new scene | `CUT TO:` at the right |
 
 - Character also offers *Voice-over: heard over the scene* (V.O.) and *Off screen: nearby, but we can't see them* (O.S.).
-- Typing works without the buttons: `int.` at the start of a line becomes a heading, a known name on its own line is offered as a character.
+- Typing works without the buttons: `int.` at the start of a line becomes a heading, a known name on its own line is offered as a character, and `cut to:` goes to the right when she presses Enter.
+- In the list of names, Tab takes the first one and the list shows that it does. Enter only takes a name she has moved down to, so typing `ROBOT` never turns into `ROBOT 1`.
+- Two speeches at once are written one above the other, each on its own side of the page and marked *both at once*. They print side by side.
 - Marks that only matter to the file (`^`, `@`, `#2A#`) are hidden or shown as what they mean.
 - `(CONT'D)` appears by itself when a character carries on after an action. It is worked out for display and print, never written into the file, and never doubled if a file already has it.
 - Scenes are listed down the side, numbered, and clicking one goes there.
-- Undo and redo cover everything, buttons included.
+- Undo and redo cover everything: writing, buttons, the title and the cast. One press of a button is one undo, and undoing something on the other page (Script or Cast) shows that page.
+- Pressing a button, or missing one, never takes the cursor out of the script.
 - The browser's spellchecker is on in British English. The app itself never changes a word.
 
-**Suggested approach:** CodeMirror 6, with the Fountain text as its document and layout done by decorations. It copes with long scripts and gives undo and name suggestions. It adds a `<style>` tag, which the security policy allows, and turns spellcheck off unless told otherwise.
+**Built with** CodeMirror 6, with the Fountain text as its document and layout done by decorations. It adds a `<style>` tag, which the security policy allows, and turns spellcheck off unless told otherwise.
 
 ## 3. Keeping it safe
 
 - Every change is kept in IndexedDB within a second, before any file exists.
 - **Save** opens the Chromebook's own save window (`showSaveFilePicker`), suggesting the title as the file name. She picks her Google Drive folder there, so the app needs no Google login. After that, changes save to the same file by themselves.
-- The status is always visible and true: *Saved on this computer* or *Saved to your file*. If saving to the file fails (permission not given, file moved, Drive unavailable), it says so plainly, her work stays safe on the computer, and one button tries again.
-- If the file has changed since it was last opened here, ask before replacing it.
-- The home screen lists recent scripts, with **New script** and **Open a script**. Removing one from the list asks first, and says whether a file still exists elsewhere.
+- The status is always visible and true: *Saving…*, *Saved on this computer* or *Saved to your file*. If saving to the file fails (permission not given, file moved, Drive unavailable), it says so plainly, her work stays safe on the computer, and one button tries again.
+- If the file has changed since it was last opened here, ask before replacing it. If she has changed the script here too, she picks which to carry on with, and the other joins the list as a script of its own, so nothing is lost either way.
+- Only one window writes a script at a time. Opening it in a second asks whether to use it there instead.
+- The home screen lists recent scripts, with **New script** and **Open a script**. Removing one from the list asks first, and says whether a file still exists elsewhere, or that this is the only copy. A script with nothing in it isn't kept.
 - Where the browser has no save window, Save downloads the file and Open uses an ordinary file chooser.
+- If this computer won't store anything, the status says so and offers a file straight away.
 
 ## 4. The PDF
 
-One button makes a file. No print window, no options screen.
+One button makes a file. No print window, no options screen. Ctrl+P does the same, because printing the screen would only print the buttons.
 
 - **Page:** A4, Courier Prime 12pt, 10 characters and 6 lines to the inch.
 
@@ -87,26 +99,29 @@ One button makes a file. No print window, no options screen.
 
 - 1in top and bottom. Page numbers top right with a full stop, starting from 2 on the second page of script. Title and cast pages have no number.
 - Scenes are numbered in both margins, following any numbers already in the file.
-- **Page breaks:** a scene heading, character name or direction is never the last thing on a page. Dialogue splits only between sentences, leaving at least two lines on each side, with `(MORE)` below and `NAME (CONT'D)` above the rest.
-- Title page: title and author. Notes and comments are left out.
-- **Emoji and `♪` must print**, since she uses both. Courier Prime has neither, and a PDF library will usually throw on them. Suggested approach: draw any character the font lacks to a canvas with the computer's own fonts and place it as an image.
+- Two blank lines before a scene heading and one before anything else, however many are in the file.
+- Two speeches at once: 27 characters each, side by side. If they are too tall for that, one follows the other.
+- **Page breaks:** a scene heading, character name or direction is never the last thing on a page. Dialogue splits only between sentences, leaving at least two lines on each side, with `(MORE)` below and `NAME (CONT'D)` above the rest. A speech over half a page long with no full stops, which happens, may split between any two lines, or it would leave most of a page empty.
+- Title page: title and author, and none at all if both are empty. Anything else on a file's title page, such as an address, stays in the file and isn't printed.
+- **Emoji and `♪` must print**, since she uses both. Courier Prime has neither, so any character it lacks is drawn to a canvas with the computer's own fonts and placed as a picture. That covers other alphabets too, one character at a time, so writing that runs right to left won't come out properly.
 - Curly quotes, dashes and accents come out as typed.
 
-**Suggested approach:** `pdf-lib` with `@pdf-lib/fontkit`, loaded only when the button is pressed, and page breaks worked out in a pure function that returns positioned lines, so tests can check it without opening a PDF. The page needs the WOFF2 (`@fontsource/courier-prime`), but embedding needs the TrueType files: `ofl/courierprime/` in `google/fonts` on GitHub, with the licence text.
+**Built with** `pdf-lib` and `@pdf-lib/fontkit`, loaded only when the button is pressed, and page breaks worked out in a pure function that returns placed lines, so tests can check it without opening a PDF. The page and the PDF use the same TrueType files of Courier Prime (`ofl/courierprime/` in `google/fonts`), so there is one set of letters to keep and nothing can look different in print.
 
 ## 5. The cast page
 
 Her friends act in these, so the script says who plays whom.
 
 - A **Cast** view lists every character in the script automatically, with two boxes each: *Who are they?* and *Played by*.
-- In the PDF it comes after the title page as a three-column table. It is left out if nothing is filled in.
-- It is stored in the `.fountain` file as a comment (`/* */`), which other Fountain apps leave out, so it travels with the script. Renaming or removing a character never silently deletes what was typed.
+- In the PDF it comes after the title page as a three-column table. It is left out if nothing is filled in. Once anything is, everyone is in it, so a gap can be filled in with a pen.
+- It is stored in the `.fountain` file as a comment (`/* */`), which other Fountain apps leave out, so it travels with the script. It has a plain layout, so it can be read and mended in any text editor.
+- Renaming or removing a character never silently deletes what was typed. The details stay on the page under *Not in the script now*, where one press gives them to the character's new name. They aren't printed.
 
 ## 6. Working offline
 
 - Installable from Chrome, and after one visit it opens and does everything without wifi. That needs 192px and 512px PNG icons as well as the SVG.
 - Installed, it opens `.fountain` files double-clicked in the Files app (`file_handlers` in the manifest).
-- A new version is picked up next time the app opens, never in the middle of writing.
+- A new version is picked up next time the app opens, never in the middle of writing. That means once every window is closed: reloading isn't enough.
 
 ## Acceptance
 
@@ -116,7 +131,8 @@ Automated, against the built app under its live security policy:
 - Typing a short scene using only the keyboard, letters and Enter gives correct Fountain. So does making it with only the buttons.
 - Reloading in the middle of a sentence brings back every character typed more than a second earlier.
 - A failed save shows the failure and keeps the text.
-- The PDF of the sample has the expected pages, contains the emoji and `♪`, and no page ends on a heading or a name. A long generated script exercises dialogue splits.
+- The PDF of the sample has the expected pages, contains the emoji and `♪`, and no page ends on a heading or a name. Long generated scripts exercise dialogue splits.
+- Whatever is typed and pressed at random, no letter is missing from the page or the print, and undoing it all gives back an empty page.
 - With the network off after a first visit, the app opens, edits and makes a PDF.
 - No request leaves the app's own address.
 
@@ -126,7 +142,8 @@ By hand, on the real Chromebook, because nothing else can prove it:
 - [ ] Later changes reach the same Drive file without another window.
 - [ ] After a restart, reopening from the home screen still saves to that file.
 - [ ] It installs under a supervised child account.
-- [ ] The PDF opens and prints.
+- [ ] Double-clicking a `.fountain` file in the Files app opens it in the installed app.
+- [ ] The PDF opens and prints, and its emoji look like the ones on the page.
 
 If saving to Drive fails that test, the fallback is the Google Drive API with the `drive.file` scope, which needs a Google Cloud project and a parent's permission. Don't build it before then.
 
