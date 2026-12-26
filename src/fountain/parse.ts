@@ -56,13 +56,13 @@ export const isSpoken = (kind: Kind) => SPOKEN.has(kind);
 
 const TITLE_KEY =
   /^(?:title|credit|authors?|source|draft date|contact|copyright|revision)\s*:/i;
-export const SCENE = /^(?:int\.?\s*\/\s*ext|ext\.?\s*\/\s*int|i\s*\/\s*e|int|ext|est)(?:\.|\s|$)/i;
-const SCENE_NUMBER = /\s*#([\p{L}\p{N}.-]+)#\s*$/u;
+export const SCENE = /^(?:int\.?\s*\/\s*ext|ext\.?\s*\/\s*int|i\s*\/\s*e|int|ext|est)[.\s]/i;
+const SCENE_NUMBER = /\s?#([\p{L}\p{N}.-]+)#\s*$/u;
 const FORCED_ACTION = /^!(?=[^\s!?])/;
 const HAS_WORDS = /[\p{L}\p{N}].*[\p{L}\p{N}]/u;
 
 /** Notes and comments, wherever they are, as offsets into the whole text. */
-function findAsides(text: string): Range[] {
+export function findAsides(text: string): Range[] {
   const found: Range[] = [];
   // An opening mark with no partner is just something she typed, so it hides nothing. A note
   // also ends at a blank line, so that a stray `[[` can't swallow the rest of the script.
@@ -198,13 +198,14 @@ function readDetails(line: Line, content: string) {
     case "centred":
       if (text[lead] === ">") marks.push([lead, /^\s*>\s*/.exec(text)![0].length]);
       if (line.kind === "centred") {
-        marks.push([/\s*<\s*$/.exec(text)!.index, end]);
+        marks.push([/\s?<\s*$/.exec(text)!.index, end]);
       }
       break;
     case "character": {
       line.cue = readCue(content);
       if (text[lead] === "@") marks.push([lead, lead + 1]);
-      const together = /\s*\^[\s^]*$/.exec(text);
+      // Only one space goes with the mark, so that a space she types before it is hers.
+      const together = /\s?\^[\s^]*$/.exec(text);
       if (together) marks.push([together.index, text.length]);
       break;
     }

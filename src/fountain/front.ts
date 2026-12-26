@@ -1,5 +1,6 @@
-import { plain, styledRuns } from "./inline";
-import { parse, type Script } from "./parse";
+import { plain, styledRuns, type Range } from "./inline";
+import { CAST_MARKER, readCast, writeCast, type CastEntry } from "./cast";
+import { findAsides, parse, type Script } from "./parse";
 
 export interface TitlePage {
   title: string;
@@ -85,4 +86,27 @@ export function setTitlePage(text: string, key: "title" | "author", value: strin
   return after
     ? { from: after.to, to: after.to, insert: `\n${label}: ${value}` }
     : { from: 0, to: 0, insert: `${label}: ${value}\n` };
+}
+
+/** Where the cast list is. Normally right after the title page, but it's found if it has moved. */
+const findCast = (text: string): Range | undefined =>
+  findAsides(text).find((range) => CAST_MARKER.test(text.slice(...range)));
+
+export function readCastList(text: string): CastEntry[] {
+  const range = findCast(text);
+  return range ? readCast(text.slice(...range)) : [];
+}
+
+/** The change that writes the cast list, or takes it out when there is nothing left in it. */
+export function setCastList(text: string, entries: readonly CastEntry[]): Change {
+  const comment = writeCast(entries);
+  const range = findCast(text);
+  if (range) {
+    const after = comment ? 0 : /^\n{0,2}/.exec(text.slice(range[1]))![0].length;
+    return { from: range[0], to: range[1] + after, insert: comment };
+  }
+  if (!comment) return { from: 0, to: 0, insert: "" };
+  const { lines, bodyLine } = parse(text);
+  const at = lines[bodyLine]?.from ?? text.length;
+  return { from: at, to: at, insert: `${comment}\n\n` };
 }

@@ -1,0 +1,293 @@
+import { redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
+import { EditorView, type ViewUpdate } from "@codemirror/view";
+import {
+  EXTENSIONS,
+  headingToChange,
+  pressAction,
+  pressCharacter,
+  pressCutTo,
+  pressDirection,
+  pressTogether,
+  speechAt,
+  toggleExtension,
+  writeScene,
+  type Extension,
+} from "../editor/buttons";
+import { createEditor, editFront } from "../editor/editor";
+import { bodyStart, here, reading } from "../editor/reading";
+import { readTitlePage, setTitlePage } from "../fountain/front";
+import { readHeading } from "../fountain/heading";
+import { scenesIn, type Kind } from "../fountain/parse";
+import { h, icon, ICONS } from "./dom";
+import { askForScene } from "./sceneDialog";
+import { createStrip } from "./strip";
+
+type ButtonName = "scene" | "action" | "character" | "direction" | "together" | "cutTo";
+
+/** Which button matches each kind of line. An empty line is action until it's something else. */
+const BUTTON_FOR: Partial<Record<Kind, ButtonName>> = {
+  scene: "scene",
+  action: "action",
+  blank: "action",
+  centred: "action",
+  character: "character",
+  dialogue: "character",
+  direction: "direction",
+  transition: "cutTo",
+};
+
+const EXTRAS: Record<Extension, [label: string, hint: string]> = {
+  "V.O.": ["Voice-over", "heard over the scene"],
+  "O.S.": ["Off screen", "nearby, but we can’t see them"],
+};
+
+export interface Studio {
+  element: HTMLElement;
+  view: EditorView;
+  text(): string;
+  destroy(): void;
+}
+
+/** The writing screen: the scenes on one side, the page in the middle, the buttons on the other. */
+export function createStudio(options: {
+  text: string;
+  cursor?: number;
+  bar: HTMLElement[];
+  onChange: (text: string, cursor: number) => void;
+}): Studio {
+  const editor = createEditor({ text: options.text, cursor: options.cursor, onUpdate });
+  const { view } = editor;
+
+  // Title page
+
+  const titleBox = frontBox("title", "What’s it called?", "Title");
+  const authorBox = frontBox("author", "your name", "Who wrote it");
+  const otherDetails = h("p", { class: "front-other" });
+  const front = h(
+    "header",
+    { class: "front" },
+    titleBox,
+    h("label", { class: "by" }, h("span", {}, "by"), authorBox),
+    otherDetails,
+  );
+
+  function frontBox(key: "title" | "author", placeholder: string, label: string) {
+    const box: HTMLInputElement = h("input", {
+      type: "text",
+      class: `front-${key}`,
+      placeholder,
+      "aria-label": label,
+      autocomplete: "off",
+      spellcheck: key === "title" ? "true" : "false",
+      on: {
+        input: () => editFront(view, setTitlePage(view.state.doc.toString(), key, box.value)),
+        keydown: (event) => {
+          if (event.isComposing || !["Enter", "ArrowDown", "ArrowUp"].includes(event.key)) return;
+          event.preventDefault();
+          if (event.key === "ArrowUp") titleBox.focus();
+          else if (key === "title") authorBox.focus();
+          else view.focus();
+        },
+      },
+    });
+    return box;
+  }
+
+  function updateFront() {
+    const { title, author, other } = readTitlePage(view.state.field(reading).script);
+    // Left alone when only the spaces at the end differ, or she couldn't type one.
+    if (titleBox.value.trim() !== title.trim()) titleBox.value = title;
+    if (authorBox.value.trim() !== author.trim()) authorBox.value = author;
+    otherDetails.textContent = other.join("\n");
+    otherDetails.hidden = other.length === 0;
+  }
+
+  // Buttons
+
+  const note = h("p", { class: "note", role: "status" });
+  const press = (name: ButtonName, label: string, hint: string, run: () => string | undefined | void) => {
+    const button = h(
+      "button",
+      {
+        type: "button",
+        class: "press tool",
+        on: {
+          // Keeps the cursor where it is in the script.
+          mousedown: (event) => event.preventDefault(),
+          click: () => {
+            const message = run();
+            if (name !== "scene") view.focus();
+            say(message ?? "");
+          },
+        },
+      },
+      h("span", { class: "tool-name" }, label),
+      h("span", { class: "tool-hint" }, hint),
+    );
+    return [name, button] as const;
+  };
+  const buttons = new Map([
+    press("scene", "Scene", "Where are we?", () => void newScene()),
+    press("action", "Action", "What happens?", () => pressAction(view)),
+    press("character", "Character", "Who’s talking?", () => pressCharacter(view)),
+    press("direction", "Direction", "How do they say it?", () => pressDirection(view)),
+    press("together", "Together", "Both at once", () => pressTogether(view)),
+    press("cutTo", "Cut to", "Jump to a new scene", () => pressCutTo(view)),
+  ]);
+
+  const extrasTitle = h("p", { class: "extras-title", id: "extras-title" });
+  const extraButtons = (Object.keys(EXTRAS) as Extension[]).map((extension) => {
+    const [label, hint] = EXTRAS[extension];
+    const button = h(
+      "button",
+      {
+        type: "button",
+        class: "press extra",
+        on: {
+          mousedown: (event) => event.preventDefault(),
+          click: () => {
+            toggleExtension(view, extension);
+            view.focus();
+          },
+        },
+      },
+      h("span", { class: "tool-name" }, label),
+      h("span", { class: "tool-hint" }, hint),
+    );
+    return [extension, button] as const;
+  });
+  const extras = h(
+    "div",
+    { class: "extras", role: "group", "aria-labelledby": "extras-title" },
+    extrasTitle,
+    ...extraButtons.map(([, button]) => button),
+  );
+
+  function say(message: string) {
+    note.textContent = message;
+    note.hidden = !message;
+  }
+
+  async function newScene() {
+    const { heading, words } = headingToChange(view.state);
+    const scenes = scenesIn(view.state.field(reading).script).map((scene) => readHeading(scene.heading));
+    const places = [...new Set(scenes.map((scene) => scene.place).filter(Boolean))].reverse().slice(0, 6);
+    const answer = await askForScene({
+      start: heading ? readHeading(words) : { side: "INT", place: words, when: "DAY" },
+      isChange: !!heading,
+      places,
+    });
+    if (answer) writeScene(view, answer);
+    view.focus();
+  }
+
+  function updateButtons() {
+    const { state } = view;
+    const { line } = here(state);
+    const now = BUTTON_FOR[line.kind];
+    for (const [name, button] of buttons) {
+      if (name === now) button.setAttribute("aria-current", "true");
+      else button.removeAttribute("aria-current");
+      if (name === "together") button.setAttribute("aria-pressed", String(!!line.side));
+    }
+    const cue = line.kind === "character" ? line.cue : line.kind === "blank" ? undefined : speechAt(state)?.cue.cue;
+    extras.hidden = !cue;
+    if (!cue) return;
+    extrasTitle.textContent = `${cue.name || "This character"} is…`;
+    for (const [extension, button] of extraButtons) {
+      const isOn = cue.extensions.some((e) => EXTENSIONS[extension].test(e));
+      button.setAttribute("aria-pressed", String(isOn));
+    }
+  }
+
+  // Undo and redo
+
+  const historyButton = (label: string, path: string, run: typeof undo) =>
+    h(
+      "button",
+      {
+        type: "button",
+        class: "press small",
+        "aria-label": label,
+        title: label,
+        on: { mousedown: (event) => event.preventDefault(), click: () => run(view) },
+      },
+      icon(path),
+    );
+  const undoButton = historyButton("Undo", ICONS.undo, undo);
+  const redoButton = historyButton("Redo", ICONS.redo, redo);
+  const updateHistory = () => {
+    // Greyed out but still in the tab order, so the focus isn't lost when there's no more to undo.
+    undoButton.setAttribute("aria-disabled", String(undoDepth(view.state) === 0));
+    redoButton.setAttribute("aria-disabled", String(redoDepth(view.state) === 0));
+  };
+  // The boxes for the title and the cast are part of the same history as the script.
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+    if (document.querySelector("dialog[open]")) return;
+    const key = event.key.toLowerCase();
+    if (key !== "z" && key !== "y") return;
+    event.preventDefault();
+    (key === "y" || event.shiftKey ? redo : undo)(view);
+  };
+  document.addEventListener("keydown", onKeyDown);
+
+  const strip = createStrip((pos) => {
+    view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: "start", yMargin: 24 }) });
+    view.focus();
+  });
+
+  function onUpdate(update: ViewUpdate) {
+    if (!update.docChanged && !update.selectionSet && !update.transactions.length) return;
+    refresh();
+    if (update.docChanged || update.selectionSet) {
+      if (update.docChanged) say("");
+      options.onChange(editor.text(), view.state.selection.main.head);
+    }
+  }
+
+  function refresh() {
+    const { script } = view.state.field(reading);
+    updateFront();
+    updateButtons();
+    updateHistory();
+    strip.update(script, here(view.state).index);
+  }
+
+  const sheet = h("div", { class: "sheet" }, front, view.dom);
+  const desk = h("main", { class: "desk" }, sheet);
+  // The empty part of the page below the script belongs to the last line.
+  sheet.addEventListener("mousedown", (event) => {
+    if (event.target !== sheet) return;
+    event.preventDefault();
+    view.dispatch({ selection: { anchor: view.state.doc.length } });
+    view.focus();
+  });
+  const element = h(
+    "div",
+    { class: "studio" },
+    h("header", { class: "bar" }, ...options.bar.slice(0, 1), undoButton, redoButton, ...options.bar.slice(1)),
+    strip.element,
+    desk,
+    h("aside", { class: "bench", "aria-label": "Script buttons" }, ...buttons.values(), note, extras),
+  );
+  say("");
+  refresh();
+  queueMicrotask(() => {
+    if (view.state.doc.length === bodyStart(view.state) && !titleBox.value) titleBox.focus();
+    else {
+      view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "center" }) });
+      view.focus();
+    }
+  });
+
+  return {
+    element,
+    view,
+    text: editor.text,
+    destroy() {
+      document.removeEventListener("keydown", onKeyDown);
+      view.destroy();
+    },
+  };
+}
