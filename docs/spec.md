@@ -21,6 +21,8 @@ The document is always [Fountain](https://fountain.io/syntax) text, and the edit
 
 - Covers title page, scene headings, action, character, dialogue, parentheticals, transitions, side-by-side dialogue (`^`), notes (`[[ ]]`), comments (`/* */`), forced elements (`.` `!` `@` `>`), centred text, page breaks, emphasis, and scene numbers (`#2A#`).
 - Copes with how children type. `src/fixtures/the-last-biscuit.fountain` is a model of it: `INT.KITCHEN.DAY` and `INT. HALLWAY. DAY` are scene headings, `ROBOT  2` and `ROBOT 2 ` are the same character as `ROBOT 2`, and names can contain numbers.
+- A line holding only one space counts as blank, and extra blank lines are fine. `ALL laugh` is action, because it isn't all capitals.
+- `The cat runs off`, typed straight under a speech, is dialogue, as in every Fountain app. The layout is what shows her that, and the Action button fixes it in one press.
 - Opening a file and saving it untouched gives back exactly the same text.
 
 ## 2. Writing
