@@ -2,8 +2,12 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  # Publish calls this same check for pushes to main and manual releases.
+  workflow_call:
+    inputs:
+      release:
+        type: boolean
+        default: false
   workflow_dispatch:
 
 permissions:
@@ -24,6 +28,15 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run test:e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: inputs.release && github.ref == 'refs/heads/main'
+        with:
+          name: checked-site
+          path: out/
+          # Apache needs .htaccess for the security policy.
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: failure()
         with:

@@ -201,7 +201,16 @@ function readDetails(line: Line, content: string) {
     case "centred":
       if (text[lead] === ">") marks.push([lead, /^\s*>\s*/.exec(text)![0].length]);
       if (line.kind === "centred") {
-        marks.push([/\s?<\s*$/.exec(text)!.index, end]);
+        // Classification ignored notes. Find the closing mark in the original line,
+        // skipping any trailing notes (which can themselves contain angle brackets).
+        let close = end;
+        for (const [a, b] of line.asides.toReversed()) {
+          if (b !== close) break;
+          close = a;
+          while (close > 0 && /\s/.test(text[close - 1])) close--;
+        }
+        const mark = /\s?<$/u.exec(text.slice(0, close));
+        if (mark) marks.push([mark.index, close]);
       }
       break;
     case "character": {

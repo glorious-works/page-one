@@ -8,10 +8,11 @@ import { extname, join, normalize, resolve, sep } from "node:path";
 const HOME = join(import.meta.dirname, "..");
 const ROOT = resolve(HOME, process.argv[3] ?? "out");
 const BASE = `/${JSON.parse(readFileSync(join(HOME, "app.json"), "utf8")).slug}`;
-const CSP = /Content-Security-Policy "([^"]+)"/.exec(
-  readFileSync(join(HOME, "public", ".htaccess"), "utf8"),
-)?.[1];
-if (!CSP) throw new Error("No Content-Security-Policy found in public/.htaccess");
+const policy = readFileSync(join(HOME, "public", ".htaccess"), "utf8");
+const headers = Object.fromEntries(
+  Array.from(policy.matchAll(/^\s*Header always set ([\w-]+) "([^"]+)"/gm), ([, name, value]) => [name, value]),
+);
+if (!headers["Content-Security-Policy"]) throw new Error("No Content-Security-Policy found in public/.htaccess");
 
 const port = Number(process.argv[2] ?? 3221);
 const TYPES = {
@@ -52,7 +53,7 @@ createServer((req, res) => {
   }
   res.writeHead(200, {
     "Content-Type": TYPES[extname(file)] ?? "application/octet-stream",
-    "Content-Security-Policy": CSP,
+    ...headers,
   });
   createReadStream(file).pipe(res);
 }).listen(port, () => console.log(`Serving out/ at http://localhost:${port}${BASE}/`));

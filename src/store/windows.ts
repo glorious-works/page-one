@@ -1,23 +1,45 @@
 /**
- * Two windows writing the same script would undo each other's work, so only one may have it at
- * a time. Gives back a way to let go, or nothing if another window has it.
+ * Only the lock holder may reconcile, edit or remove this script. A second window can
+ * ask it to finish saving, but must never take its lock while it still has unsaved words.
+ * The channel carries control messages only. The new owner reads the script from disk.
  */
 export async function claim(
   id: string,
-  options: { steal: boolean; onStolen: () => void },
+  handOver?: () => Promise<boolean>,
+  requestTransfer = false,
 ): Promise<(() => void) | undefined> {
   if (!navigator.locks) return () => {};
-  return new Promise((resolve) => {
-    navigator.locks
-      .request(
-        `script ${id}`,
-        options.steal ? { steal: true } : { ifAvailable: true },
-        (lock) =>
-          lock
-            ? new Promise<void>((release) => resolve(release))
-            : resolve(undefined),
-      )
-      // The only way this fails is another window taking the script over.
-      .catch(options.onStolen);
+  const name = `script ${id}`;
+  const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel(name) : undefined;
+  const controller = new AbortController();
+  const wait = requestTransfer && !!channel;
+  const timer = wait ? window.setTimeout(() => controller.abort(), 12_000) : undefined;
+  return new Promise<(() => void) | undefined>((resolve, reject) => {
+    const options = wait ? { signal: controller.signal } : { ifAvailable: true };
+    navigator.locks.request(name, options, (lock) => {
+      if (!lock) return resolve(undefined);
+      clearTimeout(timer);
+      if (channel) {
+        channel.onmessage = async ({ data }) => {
+          if (data === "request" && !(await handOver?.())) channel.postMessage("busy");
+        };
+      }
+      return new Promise<void>((release) => resolve(() => {
+        channel?.close();
+        release();
+      }));
+    }).catch((error) => {
+      if (controller.signal.aborted) resolve(undefined);
+      else reject(error);
+    });
+    if (channel && wait) {
+      channel.onmessage = ({ data }) => {
+        if (data === "busy") controller.abort();
+      };
+      channel.postMessage("request");
+    }
+  }).finally(() => clearTimeout(timer)).then((release) => {
+    if (!release) channel?.close();
+    return release;
   });
 }

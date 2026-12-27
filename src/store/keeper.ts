@@ -11,6 +11,7 @@ export type SaveState =
   | "computer"
   /** On this computer and in her file. */
   | "file"
+  | "file-only"
   /** On this computer. The file is taking a while. */
   | "file-slow"
   /** On this computer, but Chrome needs her to say yes before it can use the file again. */
@@ -42,6 +43,7 @@ export class Keeper {
   private writing?: Promise<void>;
   private isStopped = false;
   private unkept = false;
+  private localFailed = false;
   private problem?: SaveState;
   private isSlow = false;
 
@@ -59,8 +61,17 @@ export class Keeper {
     return !!this.script.file?.handle && this.script.file.text !== this.script.text;
   }
 
+  private get fileIsCurrent() {
+    return !!this.script.file?.handle && !this.fileIsBehind && !this.problem;
+  }
+
+  private readonly warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+    event.preventDefault();
+    event.returnValue = true;
+  };
+
   get state(): SaveState {
-    if (this.problem === "failed") return "failed";
+    if (this.localFailed) return this.fileIsCurrent ? "file-only" : "failed";
     if (this.unkept) return "saving";
     if (this.problem) return this.problem;
     if (!this.script.file?.handle) return "computer";
@@ -69,7 +80,10 @@ export class Keeper {
   }
 
   private report() {
-    if (!this.isStopped) this.onState(this.state);
+    if (this.isStopped) return;
+    if (this.state === "failed") addEventListener("beforeunload", this.warnBeforeLeaving);
+    else removeEventListener("beforeunload", this.warnBeforeLeaving);
+    this.onState(this.state);
   }
 
   change(text: string, cursor: number) {
@@ -97,10 +111,10 @@ export class Keeper {
     try {
       await library.put({ ...this.script });
       if (this.script.text === text) this.unkept = false;
-      if (this.problem === "failed") this.problem = undefined;
+      this.localFailed = false;
     } catch (error) {
       console.error("Could not save on this computer", error);
-      this.problem = "failed";
+      this.localFailed = true;
       // Try again soon, in case something was only briefly in the way.
       this.computerTimer ??= window.setTimeout(this.now, 5000);
     }
@@ -111,7 +125,7 @@ export class Keeper {
    * The Save button. Asks where the first time, and after that saves to the same file. Returns
    * the name of what was downloaded, where the browser can only download.
    */
-  async save(): Promise<string | undefined> {
+  async save(copy = false): Promise<string | undefined> {
     await this.now();
     if (!canKeepFiles()) {
       const { text, style } = this.script;
@@ -121,12 +135,18 @@ export class Keeper {
       await this.now();
       return name;
     }
-    if (this.script.file?.handle && this.problem !== "file-missing") {
+    if (!copy && this.script.file?.handle && this.problem !== "file-missing") {
       await this.toFile(true);
       return undefined;
     }
     const handle = await chooseWhereToSave(titleOf(this.script.text));
-    if (!handle) return undefined;
+    if (!handle || this.isStopped) return undefined;
+    await this.writing;
+    if (this.isStopped) return undefined;
+    if (this.script.file?.handle && (await handle.isSameEntry(this.script.file.handle))) {
+      await this.toFile(true);
+      return undefined;
+    }
     this.script.file = { name: handle.name, handle };
     this.problem = undefined;
     await this.toFile(true);
@@ -193,23 +213,27 @@ export class Keeper {
     if (keep === "here") await this.toFile(true);
   }
 
-  /** Finishes saving and lets go of the script. */
-  async close() {
+  /** A handover needs the latest local record, even if a separate file is safe. */
+  async close(handOver: boolean) {
     clearTimeout(this.fileTimer);
     await this.now();
-    if (this.fileIsBehind && !this.problem) {
+    if (this.fileIsBehind && !this.problem && !this.localFailed) {
       // If this gives up, the file catches up the next time the script is opened.
       const giveUp = new Promise((resolve) => setTimeout(resolve, SLOW));
       await Promise.race([this.toFile(false), giveUp]);
     }
+    const blank = !this.script.text.trim() && !this.script.file;
+    if (this.localFailed && (handOver || (!blank && !this.fileIsCurrent))) return false;
     this.stop();
+    return true;
   }
 
-  /** Lets go without saving, because another window has the script now. */
+  /** Cancel callbacks before releasing the lock. */
   stop() {
     this.isStopped = true;
     clearTimeout(this.computerTimer);
     clearTimeout(this.fileTimer);
+    removeEventListener("beforeunload", this.warnBeforeLeaving);
     removeEventListener("pagehide", this.now);
     document.removeEventListener("visibilitychange", this.now);
   }

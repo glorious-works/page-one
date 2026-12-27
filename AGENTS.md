@@ -48,7 +48,7 @@ To look at it: `npm run dev`, or `npm run serve` for the built app under its liv
 
 ## Hosting
 Live at `glorious.works/page-one/` since 26 Dec 2026, on SiteGround.
-- **Pushing `main` publishes.** The `Publish` workflow builds the app, copies it to the server and clears SiteGround's cache if anything changed. It also runs by hand from the Actions tab. It doesn't wait for CI, so only push a commit to `main` once its checks have passed.
+- **Pushing `main` publishes.** The `Publish` workflow calls CI, deploys the checked export only after all checks pass, and clears SiteGround's cache if anything changed. It also runs by hand from the Actions tab on `main`.
 - It uses the six `SG_*` secrets on this repo. `SG_DEPLOY_KEY` is this app's own key, imported in SiteGround, so it can be revoked without touching the others.
 - `glorious-works/site` leaves `/page-one/` alone: it's in `deploy-exclude.txt`, or the site's next publish would delete the app, and in the apps skipped by the no-script policy in `static/.htaccess`, or the app's scripts would be blocked. If the slug ever changes, change both there first.
 

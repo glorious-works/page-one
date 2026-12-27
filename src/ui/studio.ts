@@ -64,7 +64,7 @@ export function createStudio(options: {
   text: string;
   cursor?: number;
   bar: HTMLElement[];
-  onChange: (text: string, cursor: number) => void;
+  onChange: (text: string, cursor: number, title: string) => void;
 }): Studio {
   const editor = createEditor({ text: options.text, cursor: options.cursor, onUpdate });
   const { view } = editor;
@@ -123,6 +123,7 @@ export function createStudio(options: {
       {
         type: "button",
         class: "press tool",
+        title: hint,
         on: {
           click: () => {
             const message = run();
@@ -239,7 +240,7 @@ export function createStudio(options: {
     Cast: pageFor(
       CAST,
       {
-        intro: "Who’s in it, and who plays them. This goes in the PDF after the title page.",
+        intro: "These names go in the PDF and the script file. You can use stage names.",
         empty: "Nobody is talking yet. Give somebody something to say in the script and they turn up here.",
         gone: "If somebody has a new name, say who they are now and their details move across.",
         ask: "Who are they now?",
@@ -251,7 +252,7 @@ export function createStudio(options: {
     Locations: pageFor(
       LOCATIONS,
       {
-        intro: "Where it happens, and where you’ll film it. This goes in the PDF after the cast.",
+        intro: "These places go in the PDF and the script file. Use a short name like “the garden” and leave out addresses.",
         empty: "Nowhere yet. Add a scene to the script and the place turns up here.",
         gone: "If a place has a new name, say what it’s called now and its details move across.",
         ask: "What’s it called now?",
@@ -325,7 +326,7 @@ export function createStudio(options: {
     if (!update.docChanged && !update.selectionSet && !update.transactions.length) return;
     refresh();
     if (update.docChanged || update.selectionSet) {
-      options.onChange(editor.text(), view.state.selection.main.head);
+      options.onChange(editor.text(), view.state.selection.main.head, titleBox.value.trim());
     }
   }
 
@@ -354,6 +355,7 @@ export function createStudio(options: {
       "header",
       { class: "bar" },
       ...options.bar.slice(0, 1),
+      strip.jump,
       h("div", { class: "switches", role: "group", "aria-label": "Show" }, ...switches),
       undoButton,
       redoButton,

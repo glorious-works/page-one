@@ -434,6 +434,7 @@ ul {
   top: 5px;
   right: 100%;
   margin-right: 6px;
+  white-space: nowrap;
   color: var(--ink);
 }
 
@@ -487,6 +488,26 @@ ul {
 }
 
 /* Scenes, as film. */
+.jump,
+.shows-list .jump {
+  display: none;
+}
+.scene-choices {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.scene-choices .press {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  justify-content: start;
+  text-align: left;
+}
+.scene-choices [aria-current] {
+  background: var(--cobalt);
+  color: var(--cream);
+}
+
 
 .strip {
   grid-area: strip;
@@ -682,8 +703,11 @@ ul {
   outline-offset: 3px;
 }
 .switch:focus-visible {
-  outline: 3px solid var(--signal);
-  outline-offset: -8px;
+  outline: 3px solid var(--cobalt);
+  outline-offset: -6px;
+}
+.switch[aria-pressed="true"]:focus-visible {
+  outline-color: var(--signal);
 }
 
 /* The cast */
@@ -1173,6 +1197,20 @@ legend,
   .strip {
     display: none;
   }
+  .jump {
+    display: inline-flex;
+  }
+  .bar-end,
+  .problem {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .problem {
+    padding-block: 6px;
+  }
+  .problem p {
+    flex: 1 1 14rem;
+  }
   .bench,
   .extras {
     flex-direction: row;
@@ -1180,12 +1218,12 @@ legend,
     gap: 8px;
   }
   .bench {
-    overflow: auto hidden;
+    flex-wrap: wrap;
+    overflow: visible;
     padding-bottom: 8px;
   }
   .extras {
-    display: flex;
-    padding: 0;
+    display: contents;
   }
   .tool,
   .extra {
@@ -1209,8 +1247,71 @@ legend,
     grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
   }
 }
+@media (max-width: 600px) {
+  .studio {
+    padding-inline: 10px;
+  }
+  .bar,
+  .bar-end,
+  .bench {
+    gap: 8px;
+  }
+  .bar {
+    padding-top: 8px;
+  }
+  .bar .press,
+  .tool,
+  .extra,
+  .switch {
+    min-height: 44px;
+    padding: 4px 9px;
+    font-size: 1rem;
+  }
+  .bar-end {
+    margin: 0;
+    width: 100%;
+    justify-content: start;
+  }
+  .status {
+    flex: 1 1 12rem;
+    font-size: 1rem;
+  }
+  .front {
+    padding-inline: 10px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .front .front-title {
+    font-size: 1.25rem;
+    min-width: 0;
+  }
+  .by, .front-other {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .by .front-author {
+    min-width: 0;
+  }
+  .sheet .prompt {
+    max-width: calc(100cqi - 54px);
+    white-space: normal;
+  }
+  .sheet .is-scene {
+    margin-left: 36px;
+  }
+  .sheet .is-scene.is-here::before {
+    left: -36px;
+    width: 6px;
+  }
+  .home {
+    padding-inline: 16px;
+  }
+  .shelf {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Too short to scroll the page inside the window, so the whole window scrolls instead. */
-@media (max-width: 940px) and (max-height: 480px) {
+@media (max-width: 940px) and (max-height: 540px), (max-width: 600px) {
   .studio {
     height: auto;
     min-height: 100dvh;

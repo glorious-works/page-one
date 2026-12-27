@@ -71,7 +71,10 @@ test("a new version waits until the app is next opened", async ({ page, context 
   await button(page, "New script").click();
   await expect(page.getByLabel("Title", { exact: true })).toBeFocused();
   await page.reload();
-  await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting);
+  await expect.poll(
+    () => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting),
+    { timeout: 10_000 },
+  ).toBe(true);
   await page.reload();
   await expect(page.getByLabel("Title", { exact: true })).toBeVisible();
   expect(await version(page)).toBe(null);

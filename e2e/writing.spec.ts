@@ -107,3 +107,28 @@ test("the browser checks spelling in British English", async ({ page }) => {
   await expect(editor(page)).toHaveAttribute("spellcheck", "true");
   await expect(editor(page)).toHaveAttribute("lang", "en-GB");
 });
+
+test("zoom keeps scene navigation, writing tools and export within reach", async ({ page }) => {
+  await startScript(page);
+  await page.keyboard.type("The Bell\n\nint. tower - day\nA bell rings.\nextraneous");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("ext. field - day\nPIP\nWhere?");
+  for (const width of [800, 640, 390, 320]) {
+    await page.setViewportSize({ width, height: width === 640 ? 360 : 568 });
+    await expect(button(page, /^Scenes$/)).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    for (const control of [button(page, "Make a PDF"), button(page, /^Cut to/), button(page, /^Off screen/)]) {
+      await expect(control).toBeVisible();
+      const box = await control.boundingBox();
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+    }
+  }
+  await button(page, /^Scenes$/).press("Enter");
+  await page.getByRole("dialog").getByRole("button", { name: /TOWER/ }).press("Enter");
+  await expect(editor(page)).toBeFocused();
+  await expect(editor(page).locator(".is-here")).toContainText("TOWER");
+  await button(page, /^Script$/).focus();
+  await page.keyboard.press("Tab");
+  await expect(button(page, "Cast")).toBeFocused();
+  await expect(button(page, "Cast")).toHaveCSS("outline-color", "rgb(20, 42, 122)");
+});

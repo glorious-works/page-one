@@ -1,6 +1,8 @@
 import app from "../../app.json" with { type: "json" };
 import { charactersIn, parse, scenesIn } from "../fountain/parse";
 import { readTitlePage } from "../fountain/front";
+import { encodeFile } from "../lib/textFile";
+import { download } from "../store/files";
 import type { SavedScript } from "../store/library";
 import { h } from "./dom";
 
@@ -11,8 +13,8 @@ export interface HomeActions {
   remove(script: SavedScript): void;
 }
 
-export const nameOf = (script: SavedScript) =>
-  readTitlePage(parse(script.text)).title.trim() || script.file?.name.replace(/\.(fountain|txt)$/i, "") || "No title yet";
+export const nameOf = (script: SavedScript, parsed = parse(script.text)) =>
+  readTitlePage(parsed).title.trim() || script.file?.name.replace(/\.(fountain|txt)$/i, "") || "No title yet";
 
 export function createHome(scripts: SavedScript[], actions: HomeActions, message?: string): HTMLElement {
   return h(
@@ -42,8 +44,21 @@ export function createHome(scripts: SavedScript[], actions: HomeActions, message
 }
 
 function card(script: SavedScript, actions: HomeActions) {
-  const parsed = parse(script.text);
-  const name = nameOf(script);
+  try {
+    return scriptCard(script, actions, parse(script.text));
+  } catch {
+    // A script we cannot lay out must never block access to the rest of the library.
+    const name = script.file?.name ?? "My script.fountain";
+    const save = () => download(encodeFile(script.text, script.style), "text/plain", name);
+    return h("li", { class: "take" },
+      h("p", {}, `We couldn’t read “${name}”. You can still save the text.`),
+      h("button", { type: "button", class: "press", on: { click: save } }, "Download a copy"),
+    );
+  }
+}
+
+function scriptCard(script: SavedScript, actions: HomeActions, parsed: ReturnType<typeof parse>) {
+  const name = nameOf(script, parsed);
   const count = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
   const facts = [
     count(scenesIn(parsed).length, "scene", "scenes"),

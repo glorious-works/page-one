@@ -1,5 +1,6 @@
 import { readHeading } from "../fountain/heading";
 import { scenesIn, type Script } from "../fountain/parse";
+import { openDialog } from "./dialog";
 import { h, play } from "./dom";
 
 /** The scenes down the side, as frames of film under a clapperboard. */
@@ -15,6 +16,27 @@ export function createStrip(goTo: (pos: number) => void) {
   const frames = h("ol", { class: "frames" });
   const element = h("nav", { class: "strip", "aria-label": "Scenes" }, clapper, h("div", { class: "film" }, frames));
 
+  // A narrow window has no room for the film strip. Reuse its labels and destinations.
+  const jump = h("button", {
+    type: "button",
+    class: "press jump",
+    "aria-haspopup": "dialog",
+    on: { click: async () => {
+      const index = await openDialog<number>("Go to a scene", (close) => [
+        h("div", { class: "scene-choices" }, ...labels.map((label, i) =>
+          h("button", {
+            type: "button",
+            class: "press",
+            "aria-current": i === current ? "true" : undefined,
+            on: { click: () => close(i) },
+          }, label),
+        )),
+        h("button", { type: "button", class: "press", on: { click: () => close() } }, "Go back"),
+      ]);
+      if (index !== undefined) goTo(positions[index]!);
+    } },
+  }, "Scenes");
+  let labels: string[] = [];
   let shown = "";
   let count: number | undefined;
   let current = -1;
@@ -23,6 +45,8 @@ export function createStrip(goTo: (pos: number) => void) {
     const scenes = scenesIn(script);
     const key = scenes.map((scene) => `${scene.number} ${scene.heading}`).join("\n");
     if (key !== shown || count === undefined) {
+      labels = scenes.map(({ number, heading }) => `${number}. ${heading}`);
+      jump.hidden = scenes.length === 0;
       shown = key;
       current = -1;
       frames.replaceChildren(
@@ -48,9 +72,8 @@ export function createStrip(goTo: (pos: number) => void) {
     }
     positions = scenes.map((scene) => scene.line.from + scene.line.text.length);
 
-    const lineOf = (i: number) => script.lines.indexOf(scenes[i]!.line);
-    let now = -1;
-    while (now + 1 < scenes.length && lineOf(now + 1) <= cursorLine) now++;
+    const cursor = script.lines[cursorLine]!.from;
+    const now = scenes.findLastIndex((scene) => scene.line.from <= cursor);
     slateLabel.textContent = scenes.length ? "Scene" : "Scenes";
     slateNumber.textContent = scenes[Math.max(now, 0)]?.number ?? "0";
     if (now === current) return;
@@ -64,5 +87,5 @@ export function createStrip(goTo: (pos: number) => void) {
     }
   };
   let positions: number[] = [];
-  return { element, update };
+  return { element, jump, update };
 }

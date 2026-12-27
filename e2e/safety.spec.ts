@@ -195,3 +195,114 @@ test("typing goes on in the same place after pressing Save, or missing a button"
   await page.keyboard.type(" four");
   await expect.poll(async () => (await kept(page))[0]?.text).toBe("One two three four");
 });
+
+test("an old home card checks both latest versions before replacing either", async ({ page, context }) => {
+  await fakeFileWindows(page);
+  await startScript(page);
+  await page.keyboard.type("The Shed\n\nOne");
+  await button(page, "Save").click();
+  await expect(savedToFile(page)).toBeVisible();
+  const oldHome = await context.newPage();
+  await oldHome.goto("./");
+  const card = button(oldHome, /^The Shed/);
+  await expect(card).toBeVisible();
+  await writeFile(page, FILE, "Title: The Shed\n\nElsewhere");
+  await editor(page).pressSequentially(" more");
+  await expect(page.getByRole("alert")).toContainText("changed somewhere else");
+  await button(page, "My scripts").click();
+  await expect(button(page, "New script")).toBeVisible();
+
+  await card.click();
+  await expect(oldHome.getByRole("dialog")).toContainText("Two versions");
+  await button(oldHome, "The one in the file").click();
+  await expect(editor(oldHome)).toContainText("Elsewhere");
+  await oldHome.reload();
+  await expect(editor(oldHome)).toContainText("Elsewhere");
+  expect((await kept(oldHome)).map((s) => s.text).sort()).toEqual([
+    "Title: The Shed\n\nElsewhere",
+    "Title: The Shed\n\nOne more",
+  ]);
+});
+
+test("failed storage keeps the editor through Back and a cancelled rescue", async ({ page }) => {
+  await fakeFileWindows(page);
+  await startScript(page);
+  await page.keyboard.type("The Shed\n\nOne");
+  await expect(page.getByText("Saved on this computer")).toBeVisible();
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = () => { throw new DOMException("Full", "QuotaExceededError"); };
+    const pick = window.showSaveFilePicker;
+    window.showSaveFilePicker = async () => {
+      window.showSaveFilePicker = pick;
+      throw new DOMException("Cancelled", "AbortError");
+    };
+  });
+  await editor(page).pressSequentially(" more");
+  await expect(page.getByRole("alert")).toContainText("Not saved on this computer");
+  await page.goBack();
+  await button(page, "Keep writing").click();
+  await expect(editor(page)).toContainText("One more");
+  await button(page, "My scripts").click();
+  await button(page, "Save a copy").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(editor(page)).toContainText("One more");
+  await button(page, "Save as a file").click();
+  await expect(page.getByText(/Saved to your file.*can’t keep a copy/)).toBeVisible();
+  expect(await fileText(page, FILE)).toBe("Title: The Shed\n\nOne more");
+  await button(page, "My scripts").click();
+  await expect(button(page, "New script")).toBeVisible();
+});
+
+test("taking over waits for the last words even before the save timer runs", async ({ page, context }) => {
+  await startScript(page);
+  await page.keyboard.type("The Shed\n\nLocked");
+  await expect(page.getByText("Saved on this computer")).toBeVisible();
+  const other = await context.newPage();
+  await other.goto(page.url());
+  const take = button(other, "Use it here instead");
+  await expect(take).toBeVisible();
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 1500));
+  await page.keyboard.insertText(" until dawn");
+  await expect(page.getByText("Saving…")).toBeVisible();
+  await take.click();
+  await expect(editor(other)).toContainText("Locked until dawn");
+  await other.reload();
+  await expect(editor(other)).toContainText("Locked until dawn");
+});
+
+test("a centred line with a trailing note leaves every script accessible", async ({ page }) => {
+  await fakeFileWindows(page);
+  await startScript(page);
+  await page.keyboard.type("Earlier\n\nOne");
+  await button(page, "My scripts").click();
+  await expect(button(page, "Open a script")).toBeVisible();
+  const text = "Title: Later\n\n> THE END < [[check this]]";
+  await writeFile(page, FILE, text);
+  await button(page, "Open a script").click();
+  await expect(editor(page)).toContainText("THE END");
+  await button(page, "My scripts").click();
+  await expect(button(page, /^Later/)).toBeVisible();
+  await page.reload();
+  await expect(button(page, /^Earlier/)).toBeVisible();
+  await expect(button(page, /^Later/)).toBeVisible();
+  expect(await fileText(page, FILE)).toBe(text);
+});
+
+test("a failed handover keeps the only current copy open", async ({ page, context }) => {
+  await startScript(page);
+  await page.keyboard.type("The Shed\n\nOne");
+  await expect(page.getByText("Saved on this computer")).toBeVisible();
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await expect(button(other, "Use it here instead")).toBeVisible();
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = () => { throw new DOMException("Full", "QuotaExceededError"); };
+  });
+  await page.keyboard.insertText(" more");
+  await button(other, "Use it here instead").click();
+  await expect(other.getByRole("dialog")).toContainText("Save and close");
+  await expect(editor(page)).toContainText("One more");
+  await editor(page).pressSequentially(" line");
+  await expect(editor(page)).toContainText("One more line");
+});

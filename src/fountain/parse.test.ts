@@ -116,3 +116,12 @@ test("the editor can say what an empty line is going to be", () => {
   expect(typed("BO\n", 1, "dialogue")).toEqual(["character", "dialogue"]);
   expect(typed("Hi.\n\nb", 2, "character")).toEqual(["action", "blank", "character"]);
 });
+
+test("a note after a centred line stays in the file and off the printed page", () => {
+  for (const text of ["> THE END < [[check this]]", "> THE END < /* < */", "> THE END < [[one]] [[two]]"]) {
+    const [line] = parse(text).lines;
+    expect(line.kind).toBe("centred");
+    expect(line.text).toBe(text);
+    expect(plain(wordsOf(line)).trim()).toBe("THE END");
+  }
+});

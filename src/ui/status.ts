@@ -12,6 +12,7 @@ const LOOKS: Record<SaveState, Look> = {
   saving: { words: "Saving…" },
   computer: { words: "Saved on this computer" },
   file: { words: "Saved to your file" },
+  "file-only": { words: "Saved to your file", detail: "We can’t keep a copy on this computer." },
   "file-slow": { words: "Saved on this computer", detail: "Your file is taking a while." },
   "file-asks": {
     words: "Not saved to your file yet",

@@ -15,11 +15,10 @@ const root = document.querySelector<HTMLElement>("#app")!;
 
 interface OpenScript {
   id: string;
-  close(): Promise<void>;
+  close(handOver: boolean): Promise<boolean>;
+  rescue(): Promise<void>;
 }
 let current: OpenScript | undefined;
-/** Scripts still finishing their last save, by id, so that reopening one waits for it. */
-const closing = new Map<string, Promise<void>>();
 /** Counts screens, so one that was slow to load can't replace a newer one. */
 let turn = 0;
 
@@ -39,10 +38,14 @@ async function showScreen() {
   const mine = ++turn;
   document.querySelectorAll("dialog").forEach((dialog) => dialog.close());
   if (current) {
-    const { id, close } = current;
-    current = undefined;
-    const done = close().finally(() => closing.delete(id));
-    closing.set(id, done);
+    const open = current;
+    const closed = await open.close(false);
+    if (mine !== turn) return;
+    if (!closed) {
+      history.replaceState(null, "", scriptHash(open.id));
+      await open.rescue();
+      return;
+    }
   }
   const id = /^#script\/(.+)$/.exec(location.hash)?.[1];
   if (id) await showScript(id, mine);
@@ -52,7 +55,6 @@ async function showScreen() {
 // Home
 
 async function showHome(mine: number, message?: string) {
-  await Promise.all(closing.values());
   let scripts: SavedScript[] = [];
   try {
     scripts = await library.all();
@@ -71,7 +73,7 @@ async function showHome(mine: number, message?: string) {
       {
         write: () => void startNew(),
         open: () => void openFile(),
-        resume: (script) => void resume(script),
+        resume: (script) => goTo(scriptHash(script.id)),
         remove: (script) => void remove(script),
       },
       message,
@@ -105,11 +107,8 @@ async function openRead(read: ReadFile) {
   const { handle } = read.file;
   // Asked now, while Chrome can still see that she chose this file, so changes save by themselves.
   if (handle) await mayWrite(handle, true).catch(() => false);
-  await Promise.all(closing.values());
   const known = await findSame(read);
   if (known) {
-    if (handle) await catchUp(known, read);
-    await library.put(known);
     goTo(scriptHash(known.id));
     return;
   }
@@ -159,35 +158,29 @@ function askWhichVersion(name: string) {
   );
 }
 
-/** Opens a script from the list, checking its file while there is a click to ask Chrome with. */
-async function resume(script: SavedScript) {
-  const file = script.file;
-  if (file?.handle) {
-    try {
-      if (await mayWrite(file.handle, true)) {
-        const read = await readIfChanged(file);
-        if (read) {
-          await catchUp(script, read);
-          await library.put(script);
-        }
-      }
-    } catch (error) {
-      // The file is out of reach. The script here is still the one she knows, so open that.
-      console.error("Could not check the file", error);
-    }
+/** A card may have been on screen for hours while another window changed the script. */
+async function remove({ id }: SavedScript) {
+  const release = await claim(id);
+  if (!release) {
+    await ask("Already open", ["Close this script in the other window before removing it."], [
+      { label: "OK", value: true },
+    ]);
+    return;
   }
-  goTo(scriptHash(script.id));
-}
-
-async function remove(script: SavedScript) {
-  const name = nameOf(script);
-  const isSure = await ask<boolean>(`Remove ${name}?`, await whatRemovingMeans(script), [
-    { label: "Keep it", value: false },
-    { label: "Remove it", value: true },
-  ]);
-  if (!isSure) return;
-  await library.remove(script.id);
-  await showHome(++turn);
+  try {
+    const script = await library.get(id);
+    if (script) {
+      const isSure = await ask<boolean>(`Remove ${nameOf(script)}?`, await whatRemovingMeans(script), [
+        { label: "Keep it", value: false },
+        { label: "Remove it", value: true },
+      ]);
+      if (!isSure) return;
+      await library.remove(id);
+    }
+    await showHome(++turn);
+  } finally {
+    release();
+  }
 }
 
 /** Whether her words are anywhere else, as far as can be told without asking for permission. */
@@ -213,31 +206,32 @@ const behind = (isSame: boolean) => (isSame ? [] : ["The newest changes aren’t
 
 // Writing
 
-async function showScript(id: string, mine: number, steal = false) {
-  await closing.get(id);
-  const script = unkept.get(id) ?? (await library.get(id).catch(() => undefined));
-  if (mine !== turn) return;
-  if (!script) {
-    goTo(HOME);
-    return;
-  }
-
-  let keeper: Keeper | undefined;
-  let clearAway: (() => void) | undefined;
-  const letGo = await claim(id, {
-    steal,
-    onStolen: () => {
-      keeper?.stop();
-      clearAway?.();
-      current = undefined;
+async function showScript(id: string, mine: number, transfer = false): Promise<void> {
+  const letGo = await claim(id, async () => {
+    const ownerTurn = turn;
+    const open = current;
+    if (!open || open.id !== id || document.querySelector("dialog[open]")) return false;
+    if (!(await open.close(true))) return false;
+    if (ownerTurn === turn) {
+      root.replaceChildren();
       void ask("Open somewhere else", ["This script is now open in another window, so it has closed here."], [
         { label: "OK", value: true },
-      ]).then(() => goTo(HOME));
-    },
-  });
+      ]).then(() => {
+        if (ownerTurn === turn) goTo(HOME);
+      });
+    }
+    return true;
+  }, transfer);
   if (mine !== turn) return letGo?.();
   if (!letGo) {
     root.replaceChildren();
+    if (transfer) {
+      await ask("Still open", ["Save and close this script in the other window first."], [
+        { label: "OK", value: true },
+      ]);
+      if (mine === turn) goTo(HOME);
+      return;
+    }
     const useHere = await ask("Already open", ["This script is open in another window."], [
       { label: "Use it here instead", value: true, main: true },
       { label: "Go back", value: false },
@@ -248,6 +242,40 @@ async function showScript(id: string, mine: number, steal = false) {
     return;
   }
 
+  // Both the database and the file can change while we wait for the previous writer.
+  // Only reconcile them after taking the lock, including when opening from Files.
+  try {
+    const script = unkept.get(id) ?? (await library.get(id));
+    if (mine !== turn) return;
+    if (!script) return goTo(HOME);
+    const file = script.file;
+    if (file?.handle && !unkept.has(id)) {
+      if (navigator.userActivation?.isActive) await mayWrite(file.handle, true).catch(() => false);
+      // Read permission may still be available when write permission was declined.
+      const read = await readIfChanged(file).catch(() => undefined);
+      if (mine !== turn) return;
+      if (read) {
+        await catchUp(script, read);
+        if (mine !== turn) return;
+        await library.put(script);
+      }
+    }
+    if (mine !== turn) return;
+    startWriting(script, letGo);
+  } catch (error) {
+    console.error("Could not open this script", error);
+    if (mine === turn) {
+      history.replaceState(null, "", location.pathname + location.search);
+      await showHome(++turn, "We couldn’t open that script. Your other scripts are still here.");
+    }
+  } finally {
+    if (current?.id !== id) letGo();
+  }
+}
+
+function startWriting(script: SavedScript, letGo: () => void) {
+  const { id } = script;
+  let keeper: Keeper | undefined;
   const status = createStatus((state) => void fix(state));
   const saveButton = h("button", { type: "button", class: "press", on: { click: () => void save() } }, "Save");
   const pdfButton = h("button", { type: "button", class: "press main", on: { click: () => void print() } }, "Make a PDF");
@@ -262,21 +290,22 @@ async function showScript(id: string, mine: number, steal = false) {
     text: script.text,
     cursor: script.cursor,
     bar,
-    onChange: (text, cursor) => {
+    onChange: (text, cursor, title) => {
       keeper?.change(text, cursor);
-      showTitle();
+      showTitle(title);
     },
   });
   keeper = new Keeper(script, status.update);
   if (unkept.has(id)) void keeper.now();
 
-  function showTitle() {
-    document.title = `${titleOf(script!.text) || "No title yet"} – ${app.name}`;
+  function showTitle(title = titleOf(script.text)) {
+    const next = `${title || "No title yet"} – ${app.name}`;
+    if (document.title !== next) document.title = next;
   }
 
-  async function save() {
+  async function save(copy = false) {
     try {
-      const downloaded = await keeper!.save();
+      const downloaded = await keeper!.save(copy);
       if (downloaded) studio.say(`“${downloaded}” is in your downloads.`);
     } catch (error) {
       console.error("Could not save", error);
@@ -287,7 +316,7 @@ async function showScript(id: string, mine: number, steal = false) {
   let isMaking = false;
   async function print() {
     if (isMaking) return;
-    const { text } = script!;
+    const { text } = script;
     if (!text.trim()) return studio.say("There’s nothing to print yet.");
     isMaking = true;
     pdfButton.textContent = "Making it…";
@@ -307,18 +336,18 @@ async function showScript(id: string, mine: number, steal = false) {
   async function fix(state: SaveState) {
     // The button that was pressed goes once it has worked, so the cursor goes back to the script.
     if (document.activeElement?.closest(".problem")) studio.view.focus();
-    if (state !== "file-changed") return save();
+    if (state !== "file-changed") return save(state === "failed");
     const other = await keeper!.otherVersion().catch(() => undefined);
     // It has gone back to how it was, so an ordinary save will do.
     if (!other) return save();
-    const keep = await askWhichVersion(script!.file!.name);
+    const keep = await askWhichVersion(script.file!.name);
     if (!keep) return;
     await keeper!.settle(keep, other);
     if (keep === "file") void showScreen();
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+    if (studio.element.inert || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
     // Printing the screen would only print the buttons, so Ctrl+P makes the PDF instead.
     const run = { s: save, p: print }[event.key.toLowerCase()];
     if (!run) return;
@@ -326,18 +355,44 @@ async function showScript(id: string, mine: number, steal = false) {
     if (!document.querySelector("dialog[open]")) void run();
   };
   document.addEventListener("keydown", onKeyDown);
-  clearAway = () => {
+  let closing: Promise<boolean> | undefined;
+  let discard = false;
+  async function close(handOver: boolean) {
+    // No further typing between the final snapshot and releasing the lock.
+    studio.element.inert = true;
+    if (discard) keeper!.stop();
+    else if (!(await keeper!.close(handOver))) {
+      studio.element.inert = false;
+      studio.view.focus();
+      return false;
+    }
     document.removeEventListener("keydown", onKeyDown);
     studio.destroy();
-  };
+    if (!discard && !handOver && !script.text.trim() && !script.file) await library.remove(id).catch(() => {});
+    unkept.delete(id);
+    current = undefined;
+    letGo();
+    return true;
+  }
 
   current = {
     id,
-    close: async () => {
-      clearAway!();
-      await keeper!.close();
-      if (!script.text.trim() && !script.file) await library.remove(id).catch(() => {});
-      letGo();
+    close: (handOver) => {
+      closing ??= close(handOver).finally(() => { closing = undefined; });
+      return closing;
+    },
+    rescue: async () => {
+      const choice = await ask("Your changes aren’t saved", ["Save a copy before leaving this script."], [
+        { label: "Keep writing", value: "stay" },
+        { label: "Save a copy", value: "copy" },
+        { label: "Leave without saving", value: "leave" },
+      ]);
+      if (choice === "copy") await save(true);
+      if (choice === "leave") {
+        discard = true;
+        return goTo(HOME);
+      }
+      studio.view.focus();
     },
   };
   root.replaceChildren(studio.element);
@@ -354,8 +409,8 @@ async function openLaunched(files: readonly FileSystemHandle[]) {
       await openRead(await readFrom(handle as FileSystemFileHandle));
     } catch (error) {
       console.error("Could not open the file", error);
-      goTo(HOME);
-      await showHome(++turn, "We couldn’t open that file. It hasn’t been changed.");
+      if (current) await ask("We couldn’t open that file", ["It hasn’t been changed."], [{ label: "OK", value: true }]);
+      else await showHome(++turn, "We couldn’t open that file. It hasn’t been changed.");
     }
   }
 }
