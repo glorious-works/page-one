@@ -103,3 +103,11 @@ test("a forced action mark goes when the line becomes a name, and undo brings it
   desk.undo();
   expect(desk.text).toBe("!wow");
 });
+
+test("breaking a line in the middle of its punctuation doesn't hide any", () => {
+  const broken = (text: string, key: string) => new Desk(text).type(key).toString();
+  expect(broken("NO!!|!suddenly", "\n")).toBe("NO!!!\n\n|suddenly");
+  expect(broken("BO\nNo|!Stop", "⇧")).toBe("BO\nNo!\n|Stop");
+  expect(broken("The end|.Or not", "\n")).toBe("The end.\n\n|Or not");
+  expect(broken("NO|!!! wow", "\n")).toBe("NO\n\n|!!! wow");
+});

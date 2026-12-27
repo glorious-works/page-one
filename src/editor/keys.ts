@@ -67,6 +67,12 @@ const newSpeechLine = (pos: number, close = ""): TransactionSpec => ({
   sequential: true,
 });
 
+/**
+ * Where a line comes apart. A `!` or a full stop stays with the word before it, because at the
+ * start of a line Fountain takes it for a mark, and it would vanish from the page.
+ */
+const splitAt = (text: string, at: number) => (at > 0 && /^[!.](?=[^\s!?.])/.test(text.slice(at)) ? at + 1 : at);
+
 /** Enter goes on to whatever comes next. See the table in docs/spec.md. */
 export function enter(target: Target): boolean {
   const { state, before } = withoutSelection(target);
@@ -130,7 +136,7 @@ export function enter(target: Target): boolean {
 
   if (at < end) {
     // In the middle of a line, what's after the cursor becomes a line of its own.
-    const pos = line.from + at;
+    const pos = line.from + splitAt(line.text, at);
     const insert = at <= start ? "\n" : "\n\n";
     return send({ changes: { from: pos, insert }, selection: { anchor: pos + insert.length } });
   }
@@ -168,7 +174,7 @@ export function sameBlock(target: Target): boolean {
   const { line, at } = here(state);
   if (line.text.trim() === "" && state.field(reading).intent) return true;
   if (line.kind !== "dialogue" && line.kind !== "action") return enter(target);
-  const pos = line.from + at + 1;
+  const pos = line.from + splitAt(line.text, at) + 1;
   target.dispatch(
     ...before,
     {
