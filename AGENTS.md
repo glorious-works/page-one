@@ -29,7 +29,7 @@ A simple screenwriting app for children, made for a Chromebook and hosted at `gl
 - **Playwright uses the Chrome already installed** and never downloads one, because cloud sessions can't reach Playwright's download host. Don't add `playwright install`.
 - Fix a policy violation in the code before loosening `public/.htaccess`.
 - **Test her words, not just the layout.** `src/editor/everyWord.test.ts` types and presses at random and checks that no letter goes missing. If it fails, that's the bug to fix first.
-- Tests can't click the computer's own file windows, so `e2e/helpers.ts` answers for them with real files in the browser's private storage.
+- Tests can't click the computer's own file windows, so `e2e/helpers.ts` answers for them with real files in the browser's private storage. Like Chrome, its save window empties the chosen file before the app gets it: keep that, or the tests miss lost work.
 - Other Glorious Works apps share the browser's storage for `glorious.works`, so anything stored needs a name of its own.
 - After the first visit the installed app runs from the service worker. `npm run dev` has none. With `npm run serve`, close every tab to see a new build.
 - Commits are authored as `Glorious Works <hello@glorious.works>`: check with `git log -1 --format='%an <%ae>'` before pushing. Work on a branch and open a PR. PRs are merged on the laptop with `git merge --ff-only` on `main`, then pushed, never with GitHub's merge button, which would author the commit as whoever clicks it.

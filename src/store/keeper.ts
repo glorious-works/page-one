@@ -11,6 +11,7 @@ export type SaveState =
   | "computer"
   /** On this computer and in her file. */
   | "file"
+  /** In her file, but this computer won't keep a copy. */
   | "file-only"
   /** On this computer. The file is taking a while. */
   | "file-slow"
@@ -44,6 +45,8 @@ export class Keeper {
   private isStopped = false;
   private unkept = false;
   private localFailed = false;
+  /** While the computer's save window is open. */
+  private isChoosing = false;
   private problem?: SaveState;
   private isSlow = false;
 
@@ -61,8 +64,10 @@ export class Keeper {
     return !!this.script.file?.handle && this.script.file.text !== this.script.text;
   }
 
+  /** Whether a file has every word, including one she downloaded. */
   private get fileIsCurrent() {
-    return !!this.script.file?.handle && !this.fileIsBehind && !this.problem;
+    const { file, text } = this.script;
+    return !!file && file.text === text && !this.problem;
   }
 
   private readonly warnBeforeLeaving = (event: BeforeUnloadEvent) => {
@@ -71,7 +76,11 @@ export class Keeper {
   };
 
   get state(): SaveState {
-    if (this.localFailed) return this.fileIsCurrent ? "file-only" : "failed";
+    if (this.localFailed) {
+      if (this.fileIsCurrent) return "file-only";
+      // Her file is about to have it, so there's no alarm to raise unless that fails too.
+      return this.fileIsBehind && !this.problem && !this.isSlow ? "saving" : "failed";
+    }
     if (this.unkept) return "saving";
     if (this.problem) return this.problem;
     if (!this.script.file?.handle) return "computer";
@@ -81,7 +90,7 @@ export class Keeper {
 
   private report() {
     if (this.isStopped) return;
-    if (this.state === "failed") addEventListener("beforeunload", this.warnBeforeLeaving);
+    if (this.localFailed && !this.fileIsCurrent) addEventListener("beforeunload", this.warnBeforeLeaving);
     else removeEventListener("beforeunload", this.warnBeforeLeaving);
     this.onState(this.state);
   }
@@ -139,14 +148,13 @@ export class Keeper {
       await this.toFile(true);
       return undefined;
     }
-    const handle = await chooseWhereToSave(titleOf(this.script.text));
+    this.isChoosing = true;
+    const handle = await chooseWhereToSave(titleOf(this.script.text)).finally(() => (this.isChoosing = false));
     if (!handle || this.isStopped) return undefined;
     await this.writing;
     if (this.isStopped) return undefined;
-    if (this.script.file?.handle && (await handle.isSameEntry(this.script.file.handle))) {
-      await this.toFile(true);
-      return undefined;
-    }
+    // Chrome has already emptied the file she chose, even if it's the one this script was in. So
+    // what was known about it is forgotten, and it's always written.
     this.script.file = { name: handle.name, handle };
     this.problem = undefined;
     await this.toFile(true);
@@ -180,7 +188,8 @@ export class Keeper {
         return;
       }
       const changed = await readIfChanged(file);
-      if (changed && changed.text !== text) {
+      // An empty file has nothing in it to lose.
+      if (changed?.text.trim() && changed.text !== text) {
         this.problem = "file-changed";
         return;
       }
@@ -215,9 +224,11 @@ export class Keeper {
 
   /** A handover needs the latest local record, even if a separate file is safe. */
   async close(handOver: boolean) {
+    // Chrome empties the file she chooses, so this window has to be here to fill it.
+    if (handOver && this.isChoosing) return false;
     clearTimeout(this.fileTimer);
     await this.now();
-    if (this.fileIsBehind && !this.problem && !this.localFailed) {
+    if (this.fileIsBehind && !this.problem) {
       // If this gives up, the file catches up the next time the script is opened.
       const giveUp = new Promise((resolve) => setTimeout(resolve, SLOW));
       await Promise.race([this.toFile(false), giveUp]);

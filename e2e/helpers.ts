@@ -59,7 +59,12 @@ export async function fakeFileWindows(page: Page) {
     const get = async (name: string, create: boolean) =>
       (await navigator.storage.getDirectory()).getFileHandle(name, { create });
     const w = window as unknown as Record<string, unknown>;
-    w.showSaveFilePicker = ({ suggestedName }: { suggestedName: string }) => get(suggestedName, true);
+    // Chrome empties the file she chooses before the app is given it, so this does too.
+    w.showSaveFilePicker = async ({ suggestedName }: { suggestedName: string }) => {
+      const handle = await get(suggestedName, true);
+      await (await handle.createWritable()).close();
+      return handle;
+    };
     w.showOpenFilePicker = async () => [await get(sessionStorage.getItem("choose")!, false)];
   });
 }
@@ -83,4 +88,47 @@ export async function writeFile(page: Page, name: string, text: string) {
     },
     [name, text],
   );
+}
+
+export const removeFile = (page: Page, name: string) =>
+  page.evaluate(async (name) => (await navigator.storage.getDirectory()).removeEntry(name), name);
+
+/** From now on this computer won't store anything. */
+export const fillStorage = (page: Page) =>
+  page.evaluate(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException("Full", "QuotaExceededError");
+    };
+  });
+
+/** Makes writing to any file fail until `mendFile`: from now, or from when she next chooses one. */
+export const spoilFile = (page: Page, when: "now" | "after choosing" = "now") =>
+  page.evaluate((when) => {
+    const real = FileSystemFileHandle.prototype.createWritable;
+    const spoil = () => {
+      FileSystemFileHandle.prototype.createWritable = () =>
+        Promise.reject(new DOMException("No", "NoModificationAllowedError"));
+    };
+    Object.assign(window, { mend: () => (FileSystemFileHandle.prototype.createWritable = real) });
+    if (when === "now") return spoil();
+    const choose = window.showSaveFilePicker!;
+    window.showSaveFilePicker = async (options) => {
+      const handle = await choose(options);
+      spoil();
+      return handle;
+    };
+  }, when);
+export const mendFile = (page: Page) => page.evaluate(() => (window as unknown as { mend(): void }).mend());
+
+/** Keeps the next save window open until the function this gives back is called. */
+export async function holdSaveWindow(page: Page) {
+  await page.evaluate(() => {
+    const choose = window.showSaveFilePicker!;
+    const held = new Promise<void>((resolve) => Object.assign(window, { letChoose: resolve }));
+    window.showSaveFilePicker = async (options) => {
+      await held;
+      return choose(options);
+    };
+  });
+  return () => page.evaluate(() => (window as unknown as { letChoose(): void }).letChoose());
 }

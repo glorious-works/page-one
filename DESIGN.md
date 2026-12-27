@@ -38,7 +38,7 @@ It is for a nine-year-old who writes murder mysteries, so the test is **a film s
 
 **Things you press look pressable.** Signal bans hard shadows. This is the one exception: buttons and cards have a 2px ink outline and a solid 4px ink bottom edge, and pressing one sinks it onto the bench. Only things that do something get the edge, so it always means "press me".
 
-**Bigger.** Main buttons are at least 52px tall, interface text at least 18px, hints at least 16px.
+**Bigger.** Main buttons are at least 52px tall, interface text at least 18px, hints at least 16px. In a window under 600px wide, which usually means somebody has zoomed in, buttons can go down to 44px and their text to 16px, to leave room for the page.
 
 **Film words with plain ones beside them.** *Scene: where are we? Character: who's talking? Direction: how do they say it?* The first word teaches, the second explains.
 

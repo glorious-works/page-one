@@ -66,7 +66,7 @@ Shift+Enter keeps going in the same block. The blank lines Fountain needs are pu
 - Two speeches at once are written one above the other, each on its own side of the page and marked *both at once*. They print side by side.
 - Marks that only matter to the file (`^`, `@`, `#2A#`) are hidden or shown as what they mean.
 - `(CONT'D)` appears by itself when a character carries on after an action. It is worked out for display and print, never written into the file, and never doubled if a file already has it.
-- Scenes are listed down the side, numbered, and clicking one goes there.
+- Scenes are listed down the side, numbered, and clicking one goes there. In a narrow window, or zoomed in, a **Scenes** button opens the same list, and every other button wraps rather than going out of reach. In a very small one the whole page scrolls, buttons and all.
 - Undo and redo cover everything: writing, buttons, the title, the cast and the locations. One press of a button is one undo, and undoing something on another page (Script, Cast or Locations) shows that page.
 - Pressing a button, or missing one, never takes the cursor out of the script.
 - The browser's spellchecker is on in British English. The app itself never changes a word.
@@ -87,11 +87,12 @@ Shift+Enter keeps going in the same block. The blank lines Fountain needs are pu
 - Every change is kept in IndexedDB within a second, before any file exists.
 - **Save** opens the Chromebook's own save window (`showSaveFilePicker`), suggesting the title as the file name. She picks her Google Drive folder there, so the app needs no Google login. After that, changes save to the same file by themselves.
 - The status is always visible and true: *Saving…*, *Saved on this computer* or *Saved to your file*. If saving to the file fails (permission not given, file moved, Drive unavailable), it says so plainly, her work stays safe on the computer, and one button tries again.
-- If the file has changed since it was last opened here, ask before replacing it. If she has changed the script here too, she picks which to carry on with, and the other joins the list as a script of its own, so nothing is lost either way.
-- Only one window writes a script at a time. Opening it in a second asks whether to use it there instead.
-- The home screen lists recent scripts, with **New script** and **Open a script**. Removing one from the list asks first, and says whether a file still exists elsewhere, or that this is the only copy. A script with nothing in it isn't kept.
+- Choosing a file in the save window empties it, which is Chrome's doing, so whatever is chosen is always written, even if it's the file the script was already in.
+- If the file has changed since it was last opened here, ask before replacing it. If she has changed the script here too, she picks which to carry on with, and the other joins the list as a script of its own, so nothing is lost either way. An empty file doesn't count as a change: her words stay, and go back into it.
+- Only one window writes a script at a time. Opening it in a second asks whether to use it there instead. The first window saves everything before it closes the script. If it can't, or it's in the middle of a question or a save window, it keeps the script and the second says to save and close it there first.
+- The home screen lists recent scripts, with **New script** and **Open a script**. Removing one from the list asks first, and says whether a file still exists elsewhere, or that this is the only copy. A script with nothing in it isn't kept. One that can't be laid out never stops the others from showing, and can still be downloaded.
 - Where the browser has no save window, Save downloads the file and Open uses an ordinary file chooser.
-- If this computer won't store anything, the status says so and offers a file straight away.
+- If this computer won't store anything, the status says so and offers a file straight away. Once a file has every word, the status says it's only there, and she can leave as usual. Until then, leaving asks first: keep writing, save a copy, or leave without saving.
 
 ## 4. The PDF
 
@@ -125,6 +126,7 @@ Her friends act in these, so the script says who plays whom, and where to film i
 - A **Cast** view lists every character in the script automatically, with two boxes each: *Who are they?* and *Played by*.
 - A **Locations** view does the same for every place: *What's it like?* and *Filmed at*. Each also says whether it's inside or outside, and which scenes are there.
 - In the PDF each comes after the title page as a three-column table, sharing a page when both fit. One is left out if nothing in it is filled in. Once anything is, everyone or everywhere is in it, so a gap can be filled in with a pen.
+- Each page says that what's in it goes in the PDF and the file, and suggests stage names, or a short name for a place rather than its address.
 - Each is stored in the `.fountain` file as a comment (`/* */`), which other Fountain apps leave out, so it travels with the script. It has a plain layout, so it can be read and mended in any text editor.
 - Renaming or removing a character or a place never silently deletes what was typed. The details stay on the page under *Not in the script now*, where one press gives them to the new name. They aren't printed.
 
@@ -141,13 +143,14 @@ Automated, against the built app under its live security policy:
 - The sample script parses as listed above, and every fixture survives open and save unchanged.
 - Typing a short scene using only the keyboard, letters and Enter gives correct Fountain. So does making it with only the buttons.
 - Reloading in the middle of a sentence brings back every character typed more than a second earlier.
-- A failed save shows the failure and keeps the text.
+- A failed save shows the failure and keeps the text, and so does a full computer. `e2e/trouble.spec.ts` tries them together.
+- At 320px wide, which is a Chromebook zoomed right in, nothing goes off the side.
 - The PDF of the sample has the expected pages, contains the emoji and `♪`, and no page ends on a heading or a name. Long generated scripts exercise dialogue splits.
 - Whatever is typed and pressed at random, no letter is missing from the page or the print, and undoing it all gives back an empty page. The exceptions are Fountain's own marks, which have their own test.
 - With the network off after a first visit, the app opens, edits and makes a PDF.
 - No request leaves the app's own address.
 
-By hand, on the real Chromebook, because nothing else can prove it. All confirmed in December 2026:
+By hand, on the real Chromebook, because nothing else can prove it. Ticked ones were confirmed in December 2026:
 
 - [x] The save window offers Google Drive, and saving there works.
 - [x] Later changes reach the same Drive file without another window.
@@ -155,6 +158,10 @@ By hand, on the real Chromebook, because nothing else can prove it. All confirme
 - [x] It installs under a supervised child account.
 - [x] Double-clicking a `.fountain` file in the Files app opens it in the installed app.
 - [x] The PDF opens and prints, and its emoji look like the ones on the page.
+- [ ] Saving over the file a script is already in, on Google Drive, leaves the whole script in it.
+- [ ] After changing the file on another computer, opening the script here finds the change.
+- [ ] *Use it here instead* moves a script saved to Google Drive between two windows, with its last words.
+- [ ] Zoomed to 200% and 400%, the scenes, the buttons and *Make a PDF* can all be reached.
 
 ## Next, not now
 

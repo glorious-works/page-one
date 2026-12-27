@@ -132,7 +132,10 @@ async function findSame({ file, text }: ReadFile): Promise<SavedScript | undefin
 async function catchUp(script: SavedScript, read: ReadFile): Promise<void> {
   const fileChanged = read.text !== script.file?.text;
   const changedHere = script.text !== script.file?.text;
-  if (!fileChanged || read.text === script.text) {
+  // A save that stopped halfway can leave the file empty. That mustn't empty the script as well:
+  // her words stay, and go back into the file.
+  const isEmptied = !read.text.trim() && !!script.text.trim();
+  if (!fileChanged || read.text === script.text || isEmptied) {
     script.file = read.file;
     return;
   }
@@ -179,7 +182,7 @@ async function remove({ id }: SavedScript) {
     }
     await showHome(++turn);
   } finally {
-    release();
+    await release();
   }
 }
 
@@ -206,7 +209,28 @@ const behind = (isSame: boolean) => (isSame ? [] : ["The newest changes aren’t
 
 // Writing
 
-async function showScript(id: string, mine: number, transfer = false): Promise<void> {
+/** Scripts this window is still opening, by id. */
+const opening = new Map<string, Promise<void>>();
+
+/**
+ * A slow file leaves the home screen up for a moment, and she may press the script again. The
+ * second press waits for the first to let go, or it would find the script "open in another window".
+ */
+async function showScript(id: string, mine: number) {
+  const before = opening.get(id);
+  const done = (async () => {
+    await before?.catch(() => {});
+    if (mine === turn) await openScript(id, mine);
+  })();
+  opening.set(id, done);
+  try {
+    await done;
+  } finally {
+    if (opening.get(id) === done) opening.delete(id);
+  }
+}
+
+async function openScript(id: string, mine: number, transfer = false): Promise<void> {
   const letGo = await claim(id, async () => {
     const ownerTurn = turn;
     const open = current;
@@ -237,7 +261,7 @@ async function showScript(id: string, mine: number, transfer = false): Promise<v
       { label: "Go back", value: false },
     ]);
     if (mine !== turn) return;
-    if (useHere) await showScript(id, mine, true);
+    if (useHere) await openScript(id, mine, true);
     else goTo(HOME);
     return;
   }
@@ -251,13 +275,21 @@ async function showScript(id: string, mine: number, transfer = false): Promise<v
     const file = script.file;
     if (file?.handle && !unkept.has(id)) {
       if (navigator.userActivation?.isActive) await mayWrite(file.handle, true).catch(() => false);
-      // Read permission may still be available when write permission was declined.
-      const read = await readIfChanged(file).catch(() => undefined);
+      // Read permission may still be available when write permission was declined. A file whose
+      // first save never finished has nothing to compare with, so it's read whatever it holds.
+      const reading = file.text === undefined ? readFrom(file.handle) : readIfChanged(file);
+      const read = await reading.catch(() => undefined);
       if (mine !== turn) return;
       if (read) {
-        await catchUp(script, read);
-        if (mine !== turn) return;
-        await library.put(script);
+        try {
+          await catchUp(script, read);
+          if (mine !== turn) return;
+          await library.put(script);
+        } catch (error) {
+          // It still opens when the computer is full, and the status says where her words are.
+          console.error("Could not keep what the file holds", error);
+          if (mine === turn) unkept.set(id, script);
+        }
       }
     }
     if (mine !== turn) return;
@@ -269,11 +301,11 @@ async function showScript(id: string, mine: number, transfer = false): Promise<v
       await showHome(++turn, "We couldn’t open that script. Your other scripts are still here.");
     }
   } finally {
-    if (current?.id !== id) letGo();
+    if (current?.id !== id) await letGo();
   }
 }
 
-function startWriting(script: SavedScript, letGo: () => void) {
+function startWriting(script: SavedScript, letGo: () => Promise<void>) {
   const { id } = script;
   let keeper: Keeper | undefined;
   const status = createStatus((state) => void fix(state));
@@ -342,17 +374,27 @@ function startWriting(script: SavedScript, letGo: () => void) {
     if (!other) return save();
     const keep = await askWhichVersion(script.file!.name);
     if (!keep) return;
-    await keeper!.settle(keep, other);
+    // The page still shows the version she's leaving, so nothing more can be typed into it.
+    studio.element.inert = keep === "file";
+    try {
+      await keeper!.settle(keep, other);
+    } catch (error) {
+      console.error("Could not keep both versions", error);
+      studio.element.inert = false;
+      studio.view.focus();
+      studio.say("That didn’t save. Your words are still here. Try again.");
+      return;
+    }
     if (keep === "file") void showScreen();
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (studio.element.inert || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
     // Printing the screen would only print the buttons, so Ctrl+P makes the PDF instead.
     const run = { s: save, p: print }[event.key.toLowerCase()];
     if (!run) return;
     event.preventDefault();
-    if (!document.querySelector("dialog[open]")) void run();
+    if (!studio.element.inert && !document.querySelector("dialog[open]")) void run();
   };
   document.addEventListener("keydown", onKeyDown);
   let closing: Promise<boolean> | undefined;
@@ -371,7 +413,7 @@ function startWriting(script: SavedScript, letGo: () => void) {
     if (!discard && !handOver && !script.text.trim() && !script.file) await library.remove(id).catch(() => {});
     unkept.delete(id);
     current = undefined;
-    letGo();
+    await letGo();
     return true;
   }
 
