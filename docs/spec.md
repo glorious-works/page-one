@@ -150,7 +150,7 @@ Automated, against the built app under its live security policy:
 - With the network off after a first visit, the app opens, edits and makes a PDF.
 - No request leaves the app's own address.
 
-By hand, on the real Chromebook, because nothing else can prove it. Ticked ones were confirmed in December 2026:
+By hand, on the real Chromebook, because nothing else can prove it. All confirmed in December 2026:
 
 - [x] The save window offers Google Drive, and saving there works.
 - [x] Later changes reach the same Drive file without another window.
@@ -158,10 +158,10 @@ By hand, on the real Chromebook, because nothing else can prove it. Ticked ones 
 - [x] It installs under a supervised child account.
 - [x] Double-clicking a `.fountain` file in the Files app opens it in the installed app.
 - [x] The PDF opens and prints, and its emoji look like the ones on the page.
-- [ ] Saving over the file a script is already in, on Google Drive, leaves the whole script in it.
-- [ ] After changing the file on another computer, opening the script here finds the change.
-- [ ] *Use it here instead* moves a script saved to Google Drive between two windows, with its last words.
-- [ ] Zoomed to 200% and 400%, the scenes, the buttons and *Make a PDF* can all be reached.
+- [x] Saving over the file a script is already in, on Google Drive, leaves the whole script in it.
+- [x] After changing the file on another computer, opening the script here finds the change.
+- [x] *Use it here instead* moves a script saved to Google Drive between two windows, with its last words.
+- [x] Zoomed to 200% and 400%, the scenes, the buttons and *Make a PDF* can all be reached.
 
 ## Next, not now
 
