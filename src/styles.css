@@ -374,6 +374,11 @@ ul {
   pointer-events: none;
 }
 
+.sheet .is-scene .prompt {
+  color: var(--cream);
+  opacity: 0.8;
+}
+
 /* Two speeches at once: each keeps to its own half, as on the printed page. */
 .sheet .is-left.is-character {
   padding-left: calc(var(--margin) + 7 * var(--col));
@@ -425,6 +430,8 @@ ul {
 .sheet .is-scene::after {
   content: attr(data-number);
   position: absolute;
+  /* Said outright, or a question at the end of the line pushes the number down. */
+  top: 5px;
   right: 100%;
   margin-right: 6px;
   color: var(--ink);
@@ -439,9 +446,13 @@ ul {
   background: var(--cream);
   overflow: hidden;
 }
+/* Above the line instead, when there's no room below. */
+.cm-tooltip.cm-tooltip-autocomplete.name-list.cm-tooltip-above {
+  margin: 0 0 8px;
+}
 .cm-tooltip.cm-tooltip-autocomplete.name-list > ul {
   min-width: 14rem;
-  max-height: 14rem;
+  max-height: 19rem;
   font: 400 1.1875rem/1.4 var(--script);
 }
 .cm-tooltip.cm-tooltip-autocomplete.name-list > ul > li {
@@ -677,8 +688,8 @@ ul {
 
 /* The cast */
 
-.studio:not(.shows-cast) .cast,
-.studio.shows-cast :is(.strip, .desk, .bench) {
+.studio .cast[hidden],
+.studio.shows-list :is(.strip, .desk, .bench) {
   display: none;
 }
 .cast {
@@ -717,12 +728,24 @@ ul {
   overflow: hidden;
 }
 .part-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 16px;
   padding: 8px 16px 5px;
   background: var(--ink);
   color: var(--cream);
   font: 400 2rem/1 var(--display);
   text-transform: uppercase;
   overflow-wrap: anywhere;
+}
+.part-name h2 {
+  font: inherit;
+}
+.part-note {
+  font: 500 1.0625rem/1.4 var(--hint);
+  text-transform: none;
 }
 .part-body {
   display: grid;
@@ -1014,6 +1037,14 @@ dialog form {
   gap: 12px;
   padding-top: 6px;
 }
+/* Always in reach, even when the window is too short for the rest. */
+dialog form > .choices {
+  position: sticky;
+  bottom: -24px;
+  margin-bottom: -24px;
+  padding-bottom: 24px;
+  background: var(--cream);
+}
 legend,
 .field label > span {
   padding: 0;
@@ -1105,6 +1136,15 @@ legend,
     gap: 4px;
     padding-top: 4px;
   }
+  dialog.card {
+    padding-top: 16px;
+  }
+  dialog h2 {
+    margin-bottom: 6px;
+  }
+  dialog form {
+    gap: 10px;
+  }
 }
 
 @media (max-width: 1180px) {
@@ -1161,7 +1201,7 @@ legend,
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .shows-cast .cast {
+  .shows-list .cast {
     grid-row: 2 / -1;
     grid-column: 1;
   }

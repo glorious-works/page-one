@@ -15,12 +15,12 @@ import {
 } from "../editor/buttons";
 import { createEditor, editFront, startUndoStep } from "../editor/editor";
 import { bodyStart, here, reading } from "../editor/reading";
-import { dropFromCast, editCast, moveCast, type CastEntry } from "../fountain/cast";
-import { readCastList, readTitlePage, setCastList, setTitlePage } from "../fountain/front";
-import { readHeading } from "../fountain/heading";
-import { scenesIn, type Kind } from "../fountain/parse";
-import { createCastPage } from "./castPage";
+import { readEntries, readTitlePage, setEntries, setTitlePage } from "../fountain/front";
+import { likelyTimes, placesIn, readHeading, type Place } from "../fountain/heading";
+import { CAST, dropEntry, editEntry, LOCATIONS, moveEntry, type Entry, type List } from "../fountain/lists";
+import { charactersIn, type Kind } from "../fountain/parse";
 import { h, icon, ICONS } from "./dom";
+import { createListPage, type ListWords } from "./listPage";
 import { askForScene } from "./sceneDialog";
 import { createSlip } from "./slip";
 import { createStrip } from "./strip";
@@ -50,6 +50,13 @@ export interface Studio {
   /** Shows a short message until she does something else. */
   say(message: string, stamped?: boolean): void;
   destroy(): void;
+}
+
+/** Such as `Inside, scenes 1 and 3`. */
+function aboutPlace({ sides, scenes }: Place): string {
+  const [inside, outside] = [sides.some((side) => side !== "EXT"), sides.some((side) => side !== "INT")];
+  const numbers = [scenes.slice(0, -1).join(", "), scenes.at(-1)].filter(Boolean).join(" and ");
+  return `${inside && outside ? "Inside and outside" : inside ? "Inside" : "Outside"}, scene${scenes.length > 1 ? "s" : ""} ${numbers}`;
 }
 
 /** The writing screen: the scenes on one side, the page in the middle, the buttons on the other. */
@@ -167,12 +174,14 @@ export function createStudio(options: {
 
   async function newScene() {
     const { heading, words } = headingToChange(view.state);
-    const scenes = scenesIn(view.state.field(reading).script).map((scene) => readHeading(scene.heading));
-    const places = [...new Set(scenes.map((scene) => scene.place).filter(Boolean))].reverse().slice(0, 6);
+    const { script } = view.state.field(reading);
+    const { index } = here(view.state);
+    const times = likelyTimes(script, index);
     const answer = await askForScene({
-      start: heading ? readHeading(words) : { side: "INT", place: words, when: "DAY" },
+      start: heading ? readHeading(words) : { side: "INT", place: words, when: times[0]!.time },
       isChange: !!heading,
-      places,
+      places: placesIn(script, heading && index),
+      times: times.filter((time) => time.common),
     });
     if (answer) writeScene(view, answer);
     view.focus();
@@ -197,45 +206,84 @@ export function createStudio(options: {
     }
   }
 
-  // The cast page
+  // The cast and the locations
 
   const text = () => view.state.doc.toString();
-  const cast = createCastPage({
-    edit: (name, details) => changeCast((entries) => editCast(entries, name, details)),
-    move: (from, to) => {
-      changeCast((entries) => moveCast(entries, from, to));
-      cast.focus();
-    },
-    drop: (name) => {
-      changeCast((entries) => dropFromCast(entries, name));
-      cast.focus();
-    },
-  });
-  cast.element.addEventListener("focusin", () => startUndoStep(view));
-  function changeCast(change: (entries: CastEntry[]) => CastEntry[]) {
-    editFront(view, setCastList(text(), change(readCastList(text()))));
-  }
+  const pageFor = (list: List, words: ListWords, find: Parameters<typeof createListPage>[0]["find"]) => {
+    const change = (how: (entries: Entry[]) => Entry[]) =>
+      editFront(view, setEntries(list, text(), how(readEntries(list, text()))));
+    const page = createListPage({
+      list,
+      words,
+      find,
+      actions: {
+        edit: (name, details) => change((entries) => editEntry(list, entries, name, details)),
+        move: (from, to) => {
+          change((entries) => moveEntry(list, entries, from, to));
+          page.focus();
+        },
+        drop: (name) => {
+          change((entries) => dropEntry(list, entries, name));
+          page.focus();
+        },
+      },
+    });
+    page.element.addEventListener("focusin", () => startUndoStep(view));
+    return {
+      ...page,
+      saved: () => JSON.stringify(readEntries(list, text())),
+      refresh: () => page.update(view.state.field(reading).script, readEntries(list, text())),
+    };
+  };
+  const pages = {
+    Cast: pageFor(
+      CAST,
+      {
+        intro: "Who’s in it, and who plays them. This goes in the PDF after the title page.",
+        empty: "Nobody is talking yet. Give somebody something to say in the script and they turn up here.",
+        gone: "If somebody has a new name, say who they are now and their details move across.",
+        ask: "Who are they now?",
+        about: "Who are they?",
+        by: "Played by",
+      },
+      charactersIn,
+    ),
+    Locations: pageFor(
+      LOCATIONS,
+      {
+        intro: "Where it happens, and where you’ll film it. This goes in the PDF after the cast.",
+        empty: "Nowhere yet. Add a scene to the script and the place turns up here.",
+        gone: "If a place has a new name, say what it’s called now and its details move across.",
+        ask: "What’s it called now?",
+        about: "What’s it like?",
+        by: "Filmed at",
+      },
+      (script) => placesIn(script).map((place) => ({ ...place, note: aboutPlace(place) })),
+    ),
+  };
 
-  const switches = (["Script", "Cast"] as const).map((label) =>
+  type Page = "Script" | keyof typeof pages;
+  const lists = Object.entries(pages) as [keyof typeof pages, (typeof pages)["Cast"]][];
+  const switches = (["Script", "Cast", "Locations"] as const).map((label) =>
     h("button", { type: "button", class: "switch", on: { click: () => show(label, true) } }, label),
   );
-  let showing: "Script" | "Cast" = "Script";
-  function show(wanted: "Script" | "Cast", focus = false) {
+  let showing: Page = "Script";
+  function show(wanted: Page, focus = false) {
     showing = wanted;
-    element.classList.toggle("shows-cast", showing === "Cast");
+    element.classList.toggle("shows-list", showing !== "Script");
     for (const button of switches) button.setAttribute("aria-pressed", String(button.textContent === showing));
-    if (showing === "Cast") updateCast();
-    if (focus) (showing === "Cast" ? cast : view).focus();
+    for (const [name, page] of lists) page.element.hidden = name !== showing;
+    if (showing !== "Script") pages[showing].refresh();
+    if (focus) (showing === "Script" ? view : pages[showing]).focus();
   }
-  const updateCast = () => cast.update(view.state.field(reading).script, readCastList(text()));
 
   // Undo and redo
 
   /** Undoes or redoes, and shows the page it happened on, so that nothing changes out of sight. */
   const step = (run: typeof undo) => {
-    const before = JSON.stringify(readCastList(text()));
+    const before = lists.map(([, page]) => page.saved());
     if (!run(view)) return;
-    const page = JSON.stringify(readCastList(text())) === before ? "Script" : "Cast";
+    const page = lists.find(([, { saved }], i) => saved() !== before[i])?.[0] ?? "Script";
     if (page !== showing) show(page, true);
   };
   const historyButton = (label: string, path: string, run: typeof undo) =>
@@ -287,7 +335,7 @@ export function createStudio(options: {
     updateButtons();
     updateHistory();
     strip.update(script, here(view.state).index);
-    if (showing === "Cast") updateCast();
+    if (showing !== "Script") pages[showing].refresh();
   }
 
   const sheet = h("div", { class: "sheet" }, front, view.dom);
@@ -314,7 +362,7 @@ export function createStudio(options: {
     strip.element,
     desk,
     h("aside", { class: "bench", "aria-label": "Script buttons" }, ...buttons.values(), extras),
-    cast.element,
+    ...lists.map(([, page]) => page.element),
     slip.element,
   );
   // Pressing Save, or missing a button and hitting the bench, mustn't take the cursor away: she

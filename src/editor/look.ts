@@ -1,5 +1,6 @@
 import type { EditorState, Extension, Range } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, type DecorationSet } from "@codemirror/view";
+import { readHeading } from "../fountain/heading";
 import { findEmphasis } from "../fountain/inline";
 import { bodyStart, here, reading, visibleSpan } from "./reading";
 
@@ -102,6 +103,10 @@ function current(state: EditorState): DecorationSet {
   const prompt = line.text.slice(from, to).trim() === "" ? PROMPTS[line.kind] : undefined;
   if (prompt) {
     looks.push(Decoration.widget({ widget: new Ghost(line.kind === "blank" ? onBlank(state, index) : prompt, "prompt"), side: 1 }).range(line.from + from));
+  } else if (line.kind === "scene" && /^(?:\S*\.|\S+\s+)\s*$/.test(line.text) && !readHeading(line.text).place) {
+    looks.push(Decoration.widget({ widget: new Ghost("where?", "prompt"), side: 1 }).range(line.from + to));
+  } else if (line.kind === "scene" && /\s[-–—]\s*$/.test(line.text)) {
+    looks.push(Decoration.widget({ widget: new Ghost("when?", "prompt"), side: 1 }).range(line.from + to));
   } else if (/^\s*\(\s*\)\s*$/.test(line.text)) {
     looks.push(
       Decoration.widget({ widget: new Ghost("how?", "prompt"), side: 1 }).range(line.from + line.text.indexOf("(") + 1),

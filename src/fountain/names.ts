@@ -20,6 +20,12 @@ export const capitals = (text: string) => text.toLocaleUpperCase("en-GB");
 export const nameKey = (name: string) =>
   capitals(name.replace(/[’‘`]/g, "'").replace(/\s+/g, " ").trim());
 
+/** What makes two places the same: the kitchen is KITCHEN, whatever the spacing or full stop. */
+export const placeKey = (place: string) =>
+  nameKey(place)
+    .replace(/^THE /, "")
+    .replace(/[\s.,]+$/, "");
+
 /** Reads a character line, such as `ROBOT  2 (V.O.) ^`. */
 export function readCue(text: string): Cue {
   let rest = text.trim();

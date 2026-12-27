@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
-import { castFor, readCast, writeCast } from "./cast";
+import { CAST, readList, writeList, type Entry } from "./lists";
 import { parse } from "./parse";
-import { readCastList, readTitlePage, setCastList, setTitlePage } from "./front";
+import { readEntries, readTitlePage, setEntries, setTitlePage } from "./front";
 
 const set = (text: string, key: "title" | "author", value: string) => {
   const { from, to, insert } = setTitlePage(text, key, value);
@@ -34,29 +34,28 @@ test("details from other apps stay on the title page", () => {
 
 test("the cast list survives being written into a comment and read back", () => {
   const cast = [
-    { name: "ROBOT 1", who: "Likes biscuits: all of them */ really /*", playedBy: "Someone", other: [] },
-    { name: "THE CAT", who: "", playedBy: "Someone else \\*/ ", other: ["made by hand"] },
+    { name: "ROBOT 1", about: "Likes biscuits: all of them */ really /*", by: "Someone", other: [] },
+    { name: "THE CAT", about: "", by: "Someone else \\*/ ", other: ["made by hand"] },
   ];
-  const comment = writeCast(cast);
+  const comment = writeList(CAST, cast);
   expect(comment.indexOf("*/")).toBe(comment.length - 2);
-  expect(readCast(comment)).toEqual(cast);
-  expect(castFor(cast, "robot  1")).toBe(cast[0]);
+  expect(readList(CAST, comment)).toEqual(cast);
 
   const { lines, bodyLine } = parse(`Title: X\n\n${comment}\n\nINT. SHED`);
   expect(lines[bodyLine]).toMatchObject({ text: "INT. SHED", kind: "scene" });
-  expect(lines.filter((l) => l.kind === "cast")).not.toHaveLength(0);
-  expect(writeCast([{ name: "BO", who: "", playedBy: "", other: [] }])).toBe("");
+  expect(lines.filter((l) => l.kind === "list")).not.toHaveLength(0);
+  expect(writeList(CAST, [{ name: "BO", about: "", by: "", other: [] }])).toBe("");
 });
 
 test("the cast list goes after the title page, and leaves no trace when it's emptied", () => {
-  const put = (text: string, entries: Parameters<typeof setCastList>[1]) => {
-    const { from, to, insert } = setCastList(text, entries);
+  const put = (text: string, entries: Entry[]) => {
+    const { from, to, insert } = setEntries(CAST, text, entries);
     return text.slice(0, from) + insert + text.slice(to);
   };
-  const cast = [{ name: "BO", who: "a baker", playedBy: "", other: [] }];
+  const cast = [{ name: "BO", about: "a baker", by: "", other: [] }];
   for (const script of ["Title: X\n\nBO\nHi.", "BO\nHi.", ""]) {
     const withCast = put(script, cast);
-    expect(readCastList(withCast)).toEqual(cast);
+    expect(readEntries(CAST, withCast)).toEqual(cast);
     expect(parse(withCast).lines.slice(parse(withCast).bodyLine).map((l) => l.text)).toEqual(
       parse(script).lines.slice(parse(script).bodyLine).map((l) => l.text),
     );

@@ -1,10 +1,11 @@
-import { CAST_MARKER } from "./cast";
 import { styledRuns, type Range, type Run } from "./inline";
+import { LISTS } from "./lists";
 import { capitals, looksLikeCue, readCue, type Cue } from "./names";
 
 export type Kind =
   | "title"
-  | "cast"
+  /** The cast and locations lists, which have pages of their own. */
+  | "list"
   | "blank"
   | "scene"
   | "action"
@@ -41,7 +42,7 @@ export interface Line {
 
 export interface Script {
   lines: Line[];
-  /** The first line after the title page and cast list. May be one past the end. */
+  /** The first line after the title page and lists. May be one past the end. */
   bodyLine: number;
 }
 
@@ -156,24 +157,26 @@ export function parse(text: string, assume?: Assumption): Script {
   return { lines, bodyLine };
 }
 
-/** Marks the title page and the cast list, and says which line comes after them. */
+/** Marks the title page and the lists, and says which line comes after them. */
 function readFront(lines: Line[], asides: Range[], text: string): number {
   let i = 0;
   if (TITLE_KEY.test(lines[0]!.text)) {
     for (; i < lines.length && lines[i]!.text.trim() !== ""; i++) lines[i]!.kind = "title";
     if (i < lines.length) i++;
   }
-  const start = lines[i]?.from;
-  const cast = asides.find(([from]) => from === start);
-  if (cast && CAST_MARKER.test(text.slice(...cast))) {
+  const wanted = new Set(LISTS);
+  for (;;) {
+    const start = lines[i]?.from;
+    const comment = asides.find(([from]) => from === start);
+    const list = comment && [...wanted].find(({ marker }) => marker.test(text.slice(...comment)));
+    if (!list) return i;
+    wanted.delete(list);
     let end = i;
-    while (lines[end]!.from + lines[end]!.text.length < cast[1]) end++;
-    if (text.slice(cast[1], lines[end]!.from + lines[end]!.text.length).trim() === "") {
-      for (; i <= end; i++) lines[i]!.kind = "cast";
-      if (i < lines.length && lines[i]!.text.trim() === "") i++;
-    }
+    while (lines[end]!.from + lines[end]!.text.length < comment[1]) end++;
+    if (text.slice(comment[1], lines[end]!.from + lines[end]!.text.length).trim() !== "") return i;
+    for (; i <= end; i++) lines[i]!.kind = "list";
+    if (i < lines.length && lines[i]!.text.trim() === "") i++;
   }
-  return i;
 }
 
 /** Fills in what a line's kind makes worth knowing: its marks, its name, whether it's sung. */

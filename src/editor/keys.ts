@@ -10,7 +10,13 @@ import { freshLine, resize, spaceAround } from "./space";
 export const laidOut = { userEvent: "input.layout", scrollIntoView: true, sequential: true } as const;
 
 /** Things children write in capitals that nobody says. Only affects what Enter does next. */
-const NOT_A_NAME = /^(the end|end|fin|later|meanwhile|suddenly|blackout|interval|intermission)$/i;
+const NOT_A_NAME = /^(the end|end|fin|later|meanwhile|suddenly|blackout|interval|intermission|int|ext)$/i;
+
+/** Headings written another way. The list offers to put them right, but nobody is called this. */
+const LIKE_A_HEADING = /^(?:(?:interior|exterior)\b|(?:inside|outside|indoors|outdoors)(?: (?:the|a|an|my|our|his|her|their)\b|.* - ))/i;
+
+/** `INT: KITCHEN` or `INT, KITCHEN`, where Fountain only knows a full stop. */
+const NEARLY_A_SCENE = /^(\s*(?:int|ext|int\.?\/ext|ext\.?\/int|i\/e))[:;,](?=\s*\p{L})/iu;
 
 /** `cut to:` on a line of its own, typed without the capitals Fountain needs. */
 const JUMP = /^(?:(?:smash |jump |match )?cut|fade|dissolve) to:$/i;
@@ -22,7 +28,8 @@ export function readsAsNewCue(text: string): boolean {
     looksLikeCue(words) &&
     /[\p{L}\p{N}].*[\p{L}\p{N}]/u.test(words) &&
     !/[.!?…:,;"”♪]$/.test(words) &&
-    !NOT_A_NAME.test(words)
+    !NOT_A_NAME.test(words) &&
+    !LIKE_A_HEADING.test(words)
   );
 }
 
@@ -141,22 +148,25 @@ export function enter(target: Target): boolean {
     return send({ changes: { from: pos, insert }, selection: { anchor: pos + insert.length } });
   }
 
-  if (line.kind === "action" && isAfterBlank(state, index) && read.intent?.kind !== "action") {
+  // The full stop goes where she put another mark, and the line becomes a scene.
+  const isNearlyScene = line.kind !== "scene" && !isSpoken(line.kind) && isAfterBlank(state, index) && NEARLY_A_SCENE.test(line.text);
+  if (!isNearlyScene && line.kind === "action" && isAfterBlank(state, index) && read.intent?.kind !== "action") {
     const known = knownNames(state).find((name) => name.key === nameKey(words));
     if (known) return send(...toSpeech(state, index, writtenName(known.name)));
     if (readsAsNewCue(words)) return send(...toSpeech(state, index));
   }
   const isJump = line.kind === "action" && isAfterBlank(state, index) && JUMP.test(words.trim());
-  if (isJump) remember(capitals(line.text), line.text);
+  const becomes = isNearlyScene ? capitals(line.text.replace(NEARLY_A_SCENE, "$1.")) : isJump ? capitals(line.text) : "";
+  if (becomes) remember(becomes, line.text);
 
   const space = spaceAround(read, index);
   // The blank line at the very end of a file is there already, so it is the new line.
   const isFileEnd = !space.below && space.to - space.from === 1;
   const { change, first } = resize(space, isFileEnd ? 1 : space.empty.length + 1);
   return send(
-    // The same length in capitals, so everything after it stays where it is.
-    ...(isJump ? [{ changes: { from: line.from, to: lineEnd, insert: capitals(line.text) } }] : []),
     { changes: change, selection: { anchor: first } },
+    // Last, because some words are longer in capitals and would move everything after them.
+    ...(becomes ? [{ changes: { from: line.from, to: lineEnd, insert: becomes } }] : []),
   );
 }
 

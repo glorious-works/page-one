@@ -1,5 +1,5 @@
 import { plain, styledRuns, type Range } from "./inline";
-import { CAST_MARKER, readCast, writeCast, type CastEntry } from "./cast";
+import { readList, writeList, type Entry as ListEntry, type List } from "./lists";
 import { findAsides, parse, type Script } from "./parse";
 
 export interface TitlePage {
@@ -88,19 +88,19 @@ export function setTitlePage(text: string, key: "title" | "author", value: strin
     : { from: 0, to: 0, insert: `${label}: ${value}\n` };
 }
 
-/** Where the cast list is. Normally right after the title page, but it's found if it has moved. */
-const findCast = (text: string): Range | undefined =>
-  findAsides(text).find((range) => CAST_MARKER.test(text.slice(...range)));
+/** Where a list is. Normally right after the title page, but it's found if it has moved. */
+const findList = ({ marker }: List, text: string): Range | undefined =>
+  findAsides(text).find((range) => marker.test(text.slice(...range)));
 
-export function readCastList(text: string): CastEntry[] {
-  const range = findCast(text);
-  return range ? readCast(text.slice(...range)) : [];
+export function readEntries(list: List, text: string): ListEntry[] {
+  const range = findList(list, text);
+  return range ? readList(list, text.slice(...range)) : [];
 }
 
-/** The change that writes the cast list, or takes it out when there is nothing left in it. */
-export function setCastList(text: string, entries: readonly CastEntry[]): Change {
-  const comment = writeCast(entries);
-  const range = findCast(text);
+/** The change that writes a list, or takes it out when there is nothing left in it. */
+export function setEntries(list: List, text: string, entries: readonly ListEntry[]): Change {
+  const comment = writeList(list, entries);
+  const range = findList(list, text);
   if (range) {
     const after = comment ? 0 : /^\n{0,2}/.exec(text.slice(range[1]))![0].length;
     return { from: range[0], to: range[1] + after, insert: comment };

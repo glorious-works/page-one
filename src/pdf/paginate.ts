@@ -41,7 +41,7 @@ export interface PlacedLine {
     | "centred"
     | "number"
     | "title"
-    | "cast";
+    | "list";
 }
 
 export interface Page {

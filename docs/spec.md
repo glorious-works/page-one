@@ -10,7 +10,7 @@ Something a child can write a whole script in and print. Build it in this order,
 2. Writing
 3. Keeping it safe
 4. The PDF
-5. The cast page
+5. The cast and locations pages
 6. Working offline
 
 "Rough" means fewer features and unpolished edges. It doesn't mean losing work, blocking typing or printing a broken page.
@@ -22,6 +22,7 @@ The document is always [Fountain](https://fountain.io/syntax) text, and the edit
 - Covers title page, scene headings, action, character, dialogue, parentheticals, transitions, side-by-side dialogue (`^`), notes (`[[ ]]`), comments (`/* */`), forced elements (`.` `!` `@` `>`), centred text, page breaks, emphasis, and scene numbers (`#2A#`).
 - Copes with how children type. `src/fixtures/the-last-biscuit.fountain` is a model of it: `INT.KITCHEN.DAY` and `INT. HALLWAY. DAY` are scene headings, `ROBOT  2` and `ROBOT 2 ` are the same character as `ROBOT 2`, and names can contain numbers.
 - A line holding only one space counts as blank, and extra blank lines are fine. `ALL laugh` is action, because it isn't all capitals.
+- A heading comes apart into inside or outside, where, and when, however it's written: `INT KITCHEN NIGHT`, `EXT BEACH AT NIGHT` and `INT. KITCHEN (NIGHT)` all have a time. `EXT. THE LONG NIGHT` doesn't, because that's a place.
 - `The cat runs off`, typed straight under a speech, is dialogue, as in every Fountain app. The layout is what shows her that, and the Action button fixes it in one press.
 - Anything that isn't clearly one of Fountain's marks is left alone: `!!!`, `>:(`, `#1 fan` and a `/*` or `[[` that is never closed all stay on the page and print. A title page needs a key other apps use (Title, Credit, Author, Source, Draft date, Contact, Copyright, Revision), so a script can begin "Suddenly: a bang".
 - Fountain's sections (`# `), synopses (`= `), notes and comments show on the page in a quieter colour and aren't printed. A single `!` straight before a word is Fountain's mark for action, so `!wow` prints as `wow`. Lyrics (`~`) print in italics.
@@ -29,7 +30,7 @@ The document is always [Fountain](https://fountain.io/syntax) text, and the edit
 
 ## 2. Writing
 
-One page that lays itself out as she types. There is no separate preview. Boxes for the title and her name are at the top of the page, as on a real script, and are kept in Fountain's title page. The title page and cast list never show as raw text.
+One page that lays itself out as she types. There is no separate preview. Boxes for the title and her name are at the top of the page, as on a real script, and are kept in Fountain's title page. The title page and the lists of cast and locations never show as raw text.
 
 **Pressing Enter does the expected thing:**
 
@@ -45,14 +46,14 @@ Shift+Enter keeps going in the same block. The blank lines Fountain needs are pu
 
 - Enter on a line in capitals that reads like a name, or on a name already in the script, goes on to what they say. One ending in punctuation, or a line like THE END, stays as action.
 - Enter on a name or speech she hasn't started changes her mind about it, and gives an ordinary line.
-- Enter in the middle of a line splits it in two, and at the start of one makes room above.
+- Enter in the middle of a line splits it in two, keeping a `!` or full stop with the word before it, and at the start of one makes room above.
 - Tab on an empty line starts a character name. In a speech she hasn't started, it starts a direction.
 
 **Buttons**, which also work on the line she's already on. With the cursor inside a line, a button changes that line. At the end of a finished line it starts the next one, because that's what she means there. Two things are about the line itself even from its end: Action on something typed straight under a speech or on a name with nothing said, and Character on a line that can only be a name. Turning a line back into action gives back her own capitals.
 
 | Button | Explained as | Does |
 |---|---|---|
-| Scene | Where are we? | Asks inside or outside, where, and when; writes `INT. KITCHEN - DAY` |
+| Scene | Where are we? | Asks inside or outside, where, and when; writes `INT. KITCHEN - DAY`. See *Where and when* |
 | Action | What happens? | Plain action line |
 | Character | Who's talking? | Name in capitals as she types, with names already in the script offered |
 | Direction | How do they say it? | `(whispering)` under the name |
@@ -61,14 +62,23 @@ Shift+Enter keeps going in the same block. The blank lines Fountain needs are pu
 
 - Character also offers *Voice-over: heard over the scene* (V.O.) and *Off screen: nearby, but we can't see them* (O.S.).
 - Typing works without the buttons: `int.` at the start of a line becomes a heading, a known name on its own line is offered as a character, and `cut to:` goes to the right when she presses Enter.
-- In the list of names, Tab takes the first one and the list shows that it does. Enter only takes a name she has moved down to, so typing `ROBOT` never turns into `ROBOT 1`.
+- In any list, Tab takes the first one and the list shows that it does. Enter only takes one she has moved down to, so typing `ROBOT` never turns into `ROBOT 1`.
 - Two speeches at once are written one above the other, each on its own side of the page and marked *both at once*. They print side by side.
 - Marks that only matter to the file (`^`, `@`, `#2A#`) are hidden or shown as what they mean.
 - `(CONT'D)` appears by itself when a character carries on after an action. It is worked out for display and print, never written into the file, and never doubled if a file already has it.
 - Scenes are listed down the side, numbered, and clicking one goes there.
-- Undo and redo cover everything: writing, buttons, the title and the cast. One press of a button is one undo, and undoing something on the other page (Script or Cast) shows that page.
+- Undo and redo cover everything: writing, buttons, the title, the cast and the locations. One press of a button is one undo, and undoing something on another page (Script, Cast or Locations) shows that page.
 - Pressing a button, or missing one, never takes the cursor out of the script.
 - The browser's spellchecker is on in British English. The app itself never changes a word.
+
+**Where and when.** The app only ever offers places she has already used and a short list of ordinary times. It never thinks of a place for her.
+
+- An unfinished heading asks *where?* or *when?*, as an empty line asks what happens.
+- After `int.` or `ext.`, places already in the script are offered, those on the same side first, then the most recent. `THE KITCHEN` and `KITCHEN` are the same place.
+- After a place she has used, or a dash, or the first two letters of a time, times are offered. First is the time of the scene before, then day, night, morning, afternoon and evening, then *later* and *continuous* once there's a scene to follow, then any others she has used. Dawn, dusk, midday and midnight are offered once she starts typing them. The dash is put in for her.
+- `inside the shed` and `EXTERIOR BEACH` could be headings or sentences, so the heading is only offered (`INT. THE SHED`) and Enter leaves her words alone. Something that reads as a sentence, such as `Outside it is raining`, is never offered one. None of these are taken for a character's name.
+- `int: kitchen` and `INT, KITCHEN` are plainly headings, so Enter puts the full stop in. Undo or Action gives hers back.
+- In the Scene window, the time starts as the one before. Inside or outside follows the place until she picks one herself: as it was last time, or outside for places that nearly always are, such as a beach or a garden.
 
 **Built with** CodeMirror 6, with the Fountain text as its document and layout done by decorations. It adds a `<style>` tag, which the security policy allows, and turns spellcheck off unless told otherwise.
 
@@ -108,14 +118,15 @@ One button makes a file. No print window, no options screen. Ctrl+P does the sam
 
 **Built with** `pdf-lib` and `@pdf-lib/fontkit`, loaded only when the button is pressed, and page breaks worked out in a pure function that returns placed lines, so tests can check it without opening a PDF. The page and the PDF use the same TrueType files of Courier Prime (`ofl/courierprime/` in `google/fonts`), so there is one set of letters to keep and nothing can look different in print.
 
-## 5. The cast page
+## 5. The cast and locations pages
 
-Her friends act in these, so the script says who plays whom.
+Her friends act in these, so the script says who plays whom, and where to film it.
 
 - A **Cast** view lists every character in the script automatically, with two boxes each: *Who are they?* and *Played by*.
-- In the PDF it comes after the title page as a three-column table. It is left out if nothing is filled in. Once anything is, everyone is in it, so a gap can be filled in with a pen.
-- It is stored in the `.fountain` file as a comment (`/* */`), which other Fountain apps leave out, so it travels with the script. It has a plain layout, so it can be read and mended in any text editor.
-- Renaming or removing a character never silently deletes what was typed. The details stay on the page under *Not in the script now*, where one press gives them to the character's new name. They aren't printed.
+- A **Locations** view does the same for every place: *What's it like?* and *Filmed at*. Each also says whether it's inside or outside, and which scenes are there.
+- In the PDF each comes after the title page as a three-column table, sharing a page when both fit. One is left out if nothing in it is filled in. Once anything is, everyone or everywhere is in it, so a gap can be filled in with a pen.
+- Each is stored in the `.fountain` file as a comment (`/* */`), which other Fountain apps leave out, so it travels with the script. It has a plain layout, so it can be read and mended in any text editor.
+- Renaming or removing a character or a place never silently deletes what was typed. The details stay on the page under *Not in the script now*, where one press gives them to the new name. They aren't printed.
 
 ## 6. Working offline
 
@@ -136,16 +147,14 @@ Automated, against the built app under its live security policy:
 - With the network off after a first visit, the app opens, edits and makes a PDF.
 - No request leaves the app's own address.
 
-By hand, on the real Chromebook, because nothing else can prove it:
+By hand, on the real Chromebook, because nothing else can prove it. All confirmed in December 2026:
 
-- [ ] The save window offers Google Drive, and saving there works.
-- [ ] Later changes reach the same Drive file without another window.
-- [ ] After a restart, reopening from the home screen still saves to that file.
-- [ ] It installs under a supervised child account.
-- [ ] Double-clicking a `.fountain` file in the Files app opens it in the installed app.
-- [ ] The PDF opens and prints, and its emoji look like the ones on the page.
-
-If saving to Drive fails that test, the fallback is the Google Drive API with the `drive.file` scope, which needs a Google Cloud project and a parent's permission. Don't build it before then.
+- [x] The save window offers Google Drive, and saving there works.
+- [x] Later changes reach the same Drive file without another window.
+- [x] After a restart, reopening from the home screen still saves to that file.
+- [x] It installs under a supervised child account.
+- [x] Double-clicking a `.fountain` file in the Files app opens it in the installed app.
+- [x] The PDF opens and prints, and its emoji look like the ones on the page.
 
 ## Next, not now
 

@@ -9,8 +9,8 @@ A simple screenwriting app for children, made for a Chromebook and hosted at `gl
 ## Key files
 - `app.json`: name, slug and description. `vite.config.ts` fills them into `index.html` and writes the manifest.
 - `src/app.ts`: the screens, and opening, saving and closing scripts. `src/ui/` draws them, with plain DOM (`dom.ts`).
-- `src/fountain/`: reads scripts. `parse.ts` is the one parser, and everything else asks it. `cast.ts` and `front.ts` read and write the cast list and title page.
-- `src/editor/`: the page she writes on. `keys.ts` is what Enter and Tab do, `buttons.ts` the six buttons, `rules.ts` what happens as she types, `look.ts` how it's drawn. `testDesk.ts` runs it all without a browser.
+- `src/fountain/`: reads scripts. `parse.ts` is the one parser, and everything else asks it. `heading.ts` takes headings apart, and works out places and likely times. `lists.ts` and `front.ts` read and write the cast, locations and title page.
+- `src/editor/`: the page she writes on. `keys.ts` is what Enter and Tab do, `buttons.ts` the six buttons, `rules.ts` what happens as she types, `nameList.ts` and `headingList.ts` what's offered, `look.ts` how it's drawn. `testDesk.ts` runs it all without a browser.
 - `src/store/`: `keeper.ts` decides when and where a script is saved, and what the status says. `library.ts` is IndexedDB, `files.ts` the computer's files.
 - `src/pdf/`: `paginate.ts` works out the pages, and `render.ts` draws them.
 - `src/sw.js`: the service worker. `vite.config.ts` gives it the list of files.

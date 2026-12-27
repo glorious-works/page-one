@@ -12,6 +12,7 @@ import {
 import { Prec, type EditorState, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { nameKey } from "../fountain/names";
+import { headingOffers, takeHeading } from "./headingList";
 import { isAfterBlank, knownNames, laidOut, toSpeech, writtenName } from "./keys";
 import { here, reading, visibleSpan } from "./reading";
 
@@ -50,18 +51,36 @@ function offerNames({ state, pos }: CompletionContext): CompletionResult | null 
   return options.length ? { from: line.from + start, to: line.from + end, options, filter: false } : null;
 }
 
+/** Places she has been to, and what time it is, while she types a heading. */
+function offerHeadings({ state, explicit }: CompletionContext): CompletionResult | null {
+  const { line } = here(state);
+  const [start, end] = visibleSpan(line);
+  const options = headingOffers(state, explicit).map(
+    (offer): Completion => ({
+      label: offer.label,
+      detail: offer.detail,
+      apply: (view) => {
+        takeHeading(view, offer);
+        // After where comes when.
+        if (!offer.isDone) startCompletion(view);
+      },
+    }),
+  );
+  return options.length ? { from: line.from + start, to: line.from + end, options, filter: false } : null;
+}
+
 /** Choosing a name finishes the line, so she goes straight on to what they say. */
 function choose(view: EditorView, { label }: Completion) {
   const { index } = here(view.state);
   view.dispatch(...toSpeech(view.state, index, writtenName(label)), laidOut);
 }
 
-/** Tab takes the first name offered. Enter only takes one she has picked, or typed in full. */
+/** Tab takes the first thing offered. Enter only takes one she has picked, or a name typed in full. */
 function takeFirst(view: EditorView): boolean {
   if (completionStatus(view.state) !== "active") return false;
   if (acceptCompletion(view)) return true;
   const [first] = currentCompletions(view.state);
-  if (first) choose(view, first);
+  if (typeof first?.apply === "function") first.apply(view, first, 0, 0);
   return !!first;
 }
 
@@ -76,7 +95,7 @@ const offerOnNewName = EditorView.updateListener.of(({ view, state, startState }
 export const nameList: Extension = [
   offerOnNewName,
   autocompletion({
-    override: [offerNames],
+    override: [offerNames, offerHeadings],
     selectOnOpen: false,
     defaultKeymap: false,
     icons: false,

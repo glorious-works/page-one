@@ -23,10 +23,10 @@ export function titlePage({ title, author, credit }: Pick<TitlePage, "title" | "
   return [{ lines }];
 }
 
-export interface CastRow {
-  name: string;
-  who: string;
-  playedBy: string;
+export interface Table {
+  title: string;
+  headings: [string, string, string];
+  rows: readonly { name: string; about: string; by: string }[];
 }
 
 /** Three columns between the margins, with two characters between them. */
@@ -35,48 +35,54 @@ const COLUMNS = [
   { at: 20, columns: 22 },
   { at: 44, columns: 18 },
 ];
-const HEADINGS = ["Character", "Who are they?", "Played by"];
 
-/** The cast, as a table. Everyone is in it once anyone has something filled in. */
-export function castPages(rows: readonly CastRow[]): Page[] {
-  if (!rows.some((row) => row.who.trim() || row.playedBy.trim())) return [];
+/**
+ * The cast and the locations, as tables. Everything is in a table once anything in it is filled in.
+ * A table starts under the one before if all of it fits there, so a short script saves a page.
+ */
+export function tablePages(tables: readonly Table[]): Page[] {
   const pages: Page[] = [];
   let page!: Page;
   let row = 0;
+  const heightOf = (cells: TextLine[][]) => Math.max(...cells.map((lines) => lines.length)) + 1;
   const put = (cells: TextLine[][]) => {
     cells.forEach((lines, i) =>
       lines.forEach((glyphs, n) => {
-        if (glyphs.length) page.lines.push({ kind: "cast", row: row + n, x: INCH + COLUMNS[i]!.at * COLUMN, glyphs });
+        if (glyphs.length) page.lines.push({ kind: "list", row: row + n, x: INCH + COLUMNS[i]!.at * COLUMN, glyphs });
       }),
     );
-    row += Math.max(...cells.map((lines) => lines.length));
+    row += heightOf(cells) - 1;
     // The rule is drawn in the blank line under each row.
     page.rules!.push(row);
     row += 1;
   };
-  const start = () => {
-    page = { lines: [], rules: [] };
-    pages.push(page);
-    row = 0;
-    const title = glyphsOf([{ text: "CAST", bold: true }]);
-    page.lines.push({ kind: "cast", row, x: (PAGE.width - widthOf(title) * COLUMN) / 2, glyphs: title });
-    row = 3;
-    put(HEADINGS.map((text) => [glyphsOf([{ text, bold: true }])]));
-  };
-  start();
-  const top = row;
-  for (const { name, who, playedBy } of rows) {
-    let cells = [name, who, playedBy].map((text, i) => wrap(plainGlyphs(text), COLUMNS[i]!.columns));
-    const height = () => Math.max(...cells.map((lines) => lines.length)) + 1;
-    if (row + height() > ROWS && row > top) start();
-    // Somebody described at such length that they fill a page and carry on over it.
-    while (row + height() > ROWS) {
-      const fits = ROWS - row - 1;
-      put(cells.map((lines) => lines.slice(0, fits)));
-      cells = cells.map((lines) => lines.slice(fits));
-      start();
+  for (const { title, headings, rows } of tables) {
+    if (!rows.some(({ about, by }) => about.trim() || by.trim())) continue;
+    const all = rows.map(({ name, about, by }) =>
+      [name, about, by].map((text, i) => wrap(plainGlyphs(text), COLUMNS[i]!.columns)),
+    );
+    const start = (at = 0) => {
+      if (!at) pages.push((page = { lines: [], rules: [] }));
+      const glyphs = glyphsOf([{ text: title.toUpperCase(), bold: true }]);
+      page.lines.push({ kind: "list", row: at, x: (PAGE.width - widthOf(glyphs) * COLUMN) / 2, glyphs });
+      row = at + 3;
+      put(headings.map((text) => [glyphsOf([{ text, bold: true }])]));
+    };
+    const under = row + 2;
+    const fitsUnder = under + 5 + all.reduce((sum, cells) => sum + heightOf(cells), 0) <= ROWS;
+    start(pages.length && fitsUnder ? under : 0);
+    const top = 5;
+    for (let cells of all) {
+      if (row + heightOf(cells) > ROWS && row > top) start();
+      // Described at such length that it fills a page and carries on over it.
+      while (row + heightOf(cells) > ROWS) {
+        const fits = ROWS - row - 1;
+        put(cells.map((lines) => lines.slice(0, fits)));
+        cells = cells.map((lines) => lines.slice(fits));
+        start();
+      }
+      put(cells);
     }
-    put(cells);
   }
   return pages;
 }

@@ -18,7 +18,7 @@ function lost(typed: string, text: string) {
 }
 
 const WORDS = [
-  "the cat", "ROBOT 1", "robot 1", "suddenly", "NO!!!", "what?", "🤔", "♪ la", "int. shed", "INT. SHED - DAY", "ext",
+  "the cat", "ROBOT 1", "robot 1", "suddenly", "NO!!!", "what?", "🤔", "♪ la", "int. shed", "INT. SHED - DAY", "ext", "int: shed", "INT", "inside the shed", "outside: lane - night",
   "(quietly", "(loudly)", "cut to:", "THE END", "title: hello", "/* not a comment", "[[ nor a note", "#1 fan", "@me",
   "> right", "...", "===", "***", "_x_", "^", "~la", "BO (V.O.)", "it’s", "a", "I", " ", "É", "ß",
 ];
@@ -54,7 +54,8 @@ function mess(seed: number) {
       default: {
         const words = WORDS[random(WORDS.length)]!;
         desk.type(words);
-        typed += words;
+        // Enter may put a full stop where the colon was.
+        typed += words.replace(/^int:/, "int");
         steps.push(words);
       }
     }
