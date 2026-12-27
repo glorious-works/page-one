@@ -130,7 +130,7 @@ Her friends act in these, so the script says who plays whom, and where to film i
 
 ## 6. Working offline
 
-- Installable from Chrome, and after one visit it opens and does everything without wifi. That needs 192px and 512px PNG icons as well as the SVG.
+- Installable from Chrome, and after one visit it opens and does everything without wifi. That needs 192px and 512px PNG icons, and one that Chrome can cut to a circle.
 - Installed, it opens `.fountain` files double-clicked in the Files app (`file_handlers` in the manifest).
 - A new version is picked up next time the app opens, never in the middle of writing. That means once every window is closed: reloading isn't enough.
 

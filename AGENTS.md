@@ -18,7 +18,8 @@ A simple screenwriting app for children, made for a Chromebook and hosted at `gl
 - `src/lib/fileName.ts`: suggested file names. `src/lib/textFile.ts`: keeps a file's line endings as they were.
 - `src/fixtures/`: made-up sample scripts for tests.
 - `public/.htaccess`: the live security policy. `e2e/serve.mjs` reads it, so browser tests run under the same one.
-- `public/sunburst.svg`, `public/favicon.*`, `public/apple-touch-icon.png`: the Glorious Works mark, standing in until the app has its own icon. Masters are in `glorious-works/brand`: never edit the copies. `tools/make_icons.mjs` draws `public/icon-*.png` from the sunburst.
+- `tools/icon.svg` is the app's icon, and `public/favicon.svg` a simpler one for a browser tab. After changing either, run `tools/make_icons.mjs`, which draws the rest and says how an installed app gets a new one.
+- `public/sunburst.svg`: the Glorious Works mark, on the home screen. Its master is in `glorious-works/brand`: never edit the copy.
 - `src/assets/fonts/`, `public/OFL-*.txt`: self-hosted fonts and their licences.
 - `tools/cloud_setup.sh`: prepares a cloud session, from the SessionStart hook in `.claude/settings.json`. Does nothing on a laptop.
 

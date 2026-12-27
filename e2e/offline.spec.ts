@@ -103,6 +103,7 @@ test("it can be installed, and opens scripts from the Files app", async ({ page 
     expect((await page.request.get(new URL(icon.src, home()).href)).status(), icon.src).toBe(200);
   }
   expect(manifest.icons.map((icon: { sizes: string }) => icon.sizes)).toEqual(expect.arrayContaining(["192x192", "512x512"]));
+  expect(manifest.icons.map((icon: { purpose?: string }) => icon.purpose)).toContain("maskable");
   expect(manifest.file_handlers[0]).toEqual({ action: `/${app.slug}/`, accept: { "text/x-fountain": [".fountain"] } });
   const session = await page.context().newCDPSession(page);
   const { installabilityErrors } = await session.send("Page.getInstallabilityErrors");

@@ -57,6 +57,10 @@ Signal allows one tomato accent in a view. Here **tomato means "you are here"**:
 
 The script is a cream sheet on the yellow bench, in Courier Prime, with nothing decorative on it. Scene headings are the one strong element: cream on a cobalt strip. Character names are ink capitals, centred as they will be on the printed page. All the play is around the edge of the page, never on it.
 
+## The icon
+
+The first page of a script, numbered as scripts are: a League Gothic **1** and the tomato full stop, on a cream page that is also the board of a clapperboard, open and about to snap. It sits on signal yellow. In a browser tab the stick is closed and the outline goes, so that the 1 can still be read. The sunburst stays on the home screen, as the family's mark.
+
 ## Contrast, measured
 
 | Pair | Ratio | Use |

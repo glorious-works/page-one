@@ -19,10 +19,9 @@ function identity(): Plugin {
     background_color: "#FFF8E7",
     theme_color: "#FEC94E",
     icons: [
-      { src: `${base}favicon.svg`, sizes: "any", type: "image/svg+xml" },
-      { src: `${base}icon-192.png`, sizes: "192x192", type: "image/png" },
-      { src: `${base}icon-512.png`, sizes: "512x512", type: "image/png" },
-      { src: `${base}icon-maskable-512.png`, sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: `${base}app-192.png`, sizes: "192x192", type: "image/png" },
+      { src: `${base}app-512.png`, sizes: "512x512", type: "image/png" },
+      { src: `${base}app-maskable-512.png`, sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     // Once installed, a script opened in the Files app opens here, in the window already open.
     file_handlers: [{ action: base, accept: { "text/x-fountain": [".fountain"] } }],
