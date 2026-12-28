@@ -26,7 +26,9 @@ export async function readFrom(handle: FileSystemFileHandle): Promise<ReadFile> 
 
 /** Whether the file has something in it that wasn't there when it was last read or written here. */
 export async function readIfChanged(file: ScriptFile): Promise<ReadFile | undefined> {
-  if (file.text === undefined) return undefined;
+  // After a failed first save there is no baseline. Another writer may have filled the
+  // chosen file since then, so check it on every retry, including automatic saves.
+  if (file.text === undefined) return readFrom(file.handle!);
   const now = await file.handle!.getFile();
   if (stampOf(now) === file.stamp) return undefined;
   const read = await readFrom(file.handle!);

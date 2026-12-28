@@ -5,6 +5,14 @@ import { encodeFile } from "../lib/textFile";
 import { canKeepFiles, chooseWhereToSave, download, mayWrite, readIfChanged, writeTo, type ReadFile } from "./files";
 import { library, newScript, type SavedScript } from "./library";
 
+export type FileProblem =
+  /** Chrome needs her to say yes before it can use the file again. */
+  | "file-asks"
+  | "file-missing"
+  | "file-failed"
+  /** The file holds something else, so nothing has been replaced. */
+  | "file-changed";
+
 export type SaveState =
   | "saving"
   /** On this computer, with no file yet. */
@@ -15,14 +23,17 @@ export type SaveState =
   | "file-only"
   /** On this computer. The file is taking a while. */
   | "file-slow"
-  /** On this computer, but Chrome needs her to say yes before it can use the file again. */
-  | "file-asks"
-  | "file-missing"
-  | "file-failed"
-  /** On this computer, but the file holds something else, so nothing has been replaced. */
-  | "file-changed"
+  | FileProblem
   /** Not kept anywhere yet. */
   | "failed";
+
+export function fileProblem(error: unknown): FileProblem {
+  if (error instanceof DOMException) {
+    if (error.name === "NotFoundError") return "file-missing";
+    if (error.name === "NotAllowedError") return "file-asks";
+  }
+  return "file-failed";
+}
 
 /** Kept on this computer this soon after a change. The spec allows a second. */
 const COMPUTER_DELAY = 300;
@@ -47,15 +58,15 @@ export class Keeper {
   private localFailed = false;
   /** While the computer's save window is open. */
   private isChoosing = false;
-  private problem?: SaveState;
   private isSlow = false;
 
   constructor(
     readonly script: SavedScript,
     private readonly onState: (state: SaveState) => void,
+    private problem?: FileProblem,
   ) {
     this.report();
-    if (this.fileIsBehind) void this.toFile(false);
+    if (this.fileIsBehind && !this.problem) void this.toFile(false);
     addEventListener("pagehide", this.now);
     document.addEventListener("visibilitychange", this.now);
   }
@@ -176,7 +187,7 @@ export class Keeper {
   private async writeFile(ask: boolean) {
     const { file } = this.script;
     if (!file?.handle || this.isStopped) return;
-    if (!this.fileIsBehind && !this.problem) return this.report();
+    if (!ask && !this.fileIsBehind && !this.problem) return this.report();
     const { text, style } = this.script;
     const slow = window.setTimeout(() => {
       this.isSlow = true;
@@ -193,14 +204,18 @@ export class Keeper {
         this.problem = "file-changed";
         return;
       }
+      // Save checks that the file still exists even with no edits. Leave a matching file alone.
+      if (!changed && file.text === text) {
+        this.problem = undefined;
+        return;
+      }
       if (this.isStopped) return;
       this.script.file = await writeTo(file.handle, text, style);
       this.problem = undefined;
       await this.now();
     } catch (error) {
       console.error("Could not save to the file", error);
-      const isMissing = error instanceof DOMException && error.name === "NotFoundError";
-      this.problem = isMissing ? "file-missing" : "file-failed";
+      this.problem = fileProblem(error);
     } finally {
       clearTimeout(slow);
       this.isSlow = false;

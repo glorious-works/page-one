@@ -2,7 +2,7 @@ import app from "../app.json" with { type: "json" };
 import { makePdf } from "./pdf/makePdf";
 import { fileNameFor } from "./lib/fileName";
 import { chooseFile, download, mayWrite, readFrom, readIfChanged, type ReadFile } from "./store/files";
-import { Keeper, setAside, titleOf, type SaveState } from "./store/keeper";
+import { fileProblem, Keeper, setAside, titleOf, type FileProblem, type SaveState } from "./store/keeper";
 import { library, newScript, type SavedScript } from "./store/library";
 import { claim } from "./store/windows";
 import { ask } from "./ui/dialog";
@@ -129,7 +129,7 @@ async function findSame({ file, text }: ReadFile): Promise<SavedScript | undefin
 }
 
 /** Settles a script with what its file holds now, asking if both have changed. */
-async function catchUp(script: SavedScript, read: ReadFile): Promise<void> {
+async function catchUp(script: SavedScript, read: ReadFile): Promise<FileProblem | undefined> {
   const fileChanged = read.text !== script.file?.text;
   const changedHere = script.text !== script.file?.text;
   // A save that stopped halfway can leave the file empty. That mustn't empty the script as well:
@@ -144,7 +144,14 @@ async function catchUp(script: SavedScript, read: ReadFile): Promise<void> {
     return;
   }
   const keep = await askWhichVersion(script.file?.name ?? read.file.name);
-  if (keep) await setAside(script, keep, read);
+  if (!keep) return "file-changed";
+  try {
+    await setAside(script, keep, read);
+  } catch (error) {
+    // The original is still safe here. Leave the conflict open until both copies can be kept.
+    console.error("Could not keep both versions", error);
+    return "file-changed";
+  }
 }
 
 function askWhichVersion(name: string) {
@@ -272,28 +279,30 @@ async function openScript(id: string, mine: number, transfer = false): Promise<v
     const script = unkept.get(id) ?? (await library.get(id));
     if (mine !== turn) return;
     if (!script) return goTo(HOME);
+    let problem: FileProblem | undefined;
     const file = script.file;
     if (file?.handle && !unkept.has(id)) {
       if (navigator.userActivation?.isActive) await mayWrite(file.handle, true).catch(() => false);
-      // Read permission may still be available when write permission was declined. A file whose
-      // first save never finished has nothing to compare with, so it's read whatever it holds.
-      const reading = file.text === undefined ? readFrom(file.handle) : readIfChanged(file);
-      const read = await reading.catch(() => undefined);
+      // A failed read must not look like a successful check of an unchanged file.
+      const read = await readIfChanged(file).catch((error: unknown) => {
+        problem = fileProblem(error);
+        return undefined;
+      });
       if (mine !== turn) return;
       if (read) {
-        try {
-          await catchUp(script, read);
-          if (mine !== turn) return;
-          await library.put(script);
-        } catch (error) {
-          // It still opens when the computer is full, and the status says where her words are.
-          console.error("Could not keep what the file holds", error);
-          if (mine === turn) unkept.set(id, script);
+        problem = await catchUp(script, read);
+        if (mine !== turn) return;
+        if (!problem) {
+          await library.put(script).catch((error) => {
+            // It still opens when the computer is full, and the status says where her words are.
+            console.error("Could not keep what the file holds", error);
+            if (mine === turn) unkept.set(id, script);
+          });
         }
       }
     }
     if (mine !== turn) return;
-    startWriting(script, letGo);
+    startWriting(script, letGo, problem);
   } catch (error) {
     console.error("Could not open this script", error);
     if (mine === turn) {
@@ -305,7 +314,7 @@ async function openScript(id: string, mine: number, transfer = false): Promise<v
   }
 }
 
-function startWriting(script: SavedScript, letGo: () => Promise<void>) {
+function startWriting(script: SavedScript, letGo: () => Promise<void>, problem?: FileProblem) {
   const { id } = script;
   let keeper: Keeper | undefined;
   const status = createStatus((state) => void fix(state));
@@ -327,7 +336,7 @@ function startWriting(script: SavedScript, letGo: () => Promise<void>) {
       showTitle(title);
     },
   });
-  keeper = new Keeper(script, status.update);
+  keeper = new Keeper(script, status.update, problem);
   if (unkept.has(id)) void keeper.now();
 
   function showTitle(title = titleOf(script.text)) {

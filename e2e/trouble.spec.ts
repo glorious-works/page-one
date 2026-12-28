@@ -27,6 +27,38 @@ test("a file that went missing can be saved again under the same name", async ({
   expect(await fileText(page, FILE)).toBe("Title: The Shed\n\nOne two");
 });
 
+test("reopening a missing file warns straight away and cancelling Save keeps the warning", async ({ page }) => {
+  await savedScript(page);
+  await button(page, "My scripts").click();
+  await expect(button(page, /^The Shed/)).toBeVisible();
+  await removeFile(page, FILE);
+  await button(page, /^The Shed/).click();
+  await expect(editor(page)).toContainText("One");
+  await expect(page.getByRole("alert")).toContainText("can’t find your file");
+  await page.evaluate(() => {
+    window.showSaveFilePicker = async () => {
+      sessionStorage.setItem("cancelled", "yes");
+      throw new DOMException("Cancelled", "AbortError");
+    };
+  });
+  await button(page, /^Save$/).click();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("cancelled"))).toBe("yes");
+  await expect(page.getByRole("alert")).toContainText("can’t find your file");
+  await expect(savedToFile(page)).toBeHidden();
+  expect((await kept(page))[0]!.text).toBe("Title: The Shed\n\nOne");
+});
+
+test("Save checks for a file removed while the script was open, even without edits", async ({ page }) => {
+  await savedScript(page);
+  await removeFile(page, FILE);
+  await button(page, "Save").click();
+  await expect(page.getByRole("alert")).toContainText("can’t find your file");
+  await expect(savedToFile(page)).toBeHidden();
+  await button(page, "Save it somewhere").click();
+  await expect(savedToFile(page)).toBeVisible();
+  expect(await fileText(page, FILE)).toBe("Title: The Shed\n\nOne");
+});
+
 test("on a full computer, saving over the same file never leaves it empty", async ({ page }) => {
   await savedScript(page);
   await fillStorage(page);
@@ -122,20 +154,62 @@ test("a file left empty never empties the script, and gets her words back", asyn
   await expect.poll(() => fileText(page, FILE)).toBe("Title: The Shed\n\nOne two");
 });
 
-test("opening a file never replaces it with a script that once failed to save there", async ({ page }) => {
+async function failedFirstSave(page: Page) {
   await fakeFileWindows(page);
   await startScript(page);
   await page.keyboard.type("The Shed\n\nOne");
   await spoilFile(page, "after choosing");
   await button(page, "Save").click();
   await expect(page.getByRole("alert")).toContainText("Not saved to your file");
+}
+
+test("retrying a failed first save checks for new words before writing", async ({ page }) => {
+  await failedFirstSave(page);
+  await mendFile(page);
+  await writeFile(page, FILE, "Title: The Shed\n\nElsewhere");
+  await button(page, "Try again").click();
+  await expect(button(page, "Choose which to keep")).toBeVisible();
+  expect(await fileText(page, FILE)).toContain("Elsewhere");
+  await button(page, "Choose which to keep").click();
+  await button(page, "The one here").click();
+  await expect(savedToFile(page)).toBeVisible();
+  expect(await fileText(page, FILE)).toBe("Title: The Shed\n\nOne");
+  expect((await kept(page)).map((script) => script.text)).toContain("Title: The Shed\n\nElsewhere");
+});
+
+async function reopenConflict(page: Page, full = false) {
+  await failedFirstSave(page);
   await button(page, "My scripts").click();
   await expect(button(page, "Open a script")).toBeVisible();
   await mendFile(page);
   await writeFile(page, FILE, "Title: The Shed\n\nElsewhere");
+  if (full) await fillStorage(page);
   await button(page, "Open a script").click();
   await expect(page.getByRole("dialog")).toContainText("Two versions");
   expect(await fileText(page, FILE)).toContain("Elsewhere");
+}
+
+test("dismissing a conflict after a failed first save leaves both versions intact", async ({ page }) => {
+  await reopenConflict(page);
+  await page.keyboard.press("Escape");
+  await expect(button(page, "Choose which to keep")).toBeVisible();
+  await button(page, "My scripts").click();
+  await expect(button(page, /^The Shed/)).toBeVisible();
+  expect(await fileText(page, FILE)).toContain("Elsewhere");
+  expect((await kept(page))[0]!.text).toBe("Title: The Shed\n\nOne");
+});
+
+test("when there is no room for a spare copy, reopening cannot overwrite either version", async ({ page }) => {
+  await reopenConflict(page, true);
+  await button(page, "The one in the file").click();
+  await expect(editor(page)).toContainText("One");
+  await expect(button(page, "Choose which to keep")).toBeVisible();
+  expect(await fileText(page, FILE)).toContain("Elsewhere");
+  expect((await kept(page))[0]!.text).toBe("Title: The Shed\n\nOne");
+});
+
+test("opening a file never replaces it with a script that once failed to save there", async ({ page }) => {
+  await reopenConflict(page);
   await button(page, "The one in the file").click();
   await expect(editor(page)).toContainText("Elsewhere");
   expect((await kept(page)).map((script) => script.text).sort()).toEqual([
