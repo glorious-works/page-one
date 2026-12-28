@@ -17,7 +17,7 @@ Write a script, see it laid out properly as you type, know it's safe, and get a 
 1. **The words are hers.** The app never writes, suggests, corrects or scores a line. No AI features, now or later. The only thing it changes is layout, including putting headings and character names in capitals.
 2. **Nothing to learn before the first line.** The syntax exists in the file, never as something she has to know. The real film words (scene, action, V.O.) are on the buttons, each with a plain explanation beside it, so she picks them up by using them.
 3. **Work is never lost.** Closing the lid, losing wifi or forgetting to save costs nothing.
-4. **Scripts stay with her.** No accounts, no server, no analytics, no requests to anywhere but the app's own files. This is a children's app: it leaves out the GoatCounter pixel the other Glorious Works apps carry.
+4. **Scripts stay with her.** No accounts or uploads. Count uses of the app, never writers. Only three fixed events go to GoatCounter when online. They say the app opened, writing began or a PDF was made. Nothing from a script goes with them.
 5. **Fun comes from making a film.** No streaks, points, badges, word targets or praise.
 
 ## Not doing

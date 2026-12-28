@@ -2,7 +2,7 @@
 
 A simple place to write scripts and turn them into proper screenplay pages.
 
-It runs entirely in the browser: no account, no server, nothing collected. Scripts are plain [Fountain](https://fountain.io) files.
+It runs in the browser without an account. Scripts are plain [Fountain](https://fountain.io) files.
 
 - What it is and who it's for: [PRODUCT.md](PRODUCT.md)
 - How it behaves: [docs/spec.md](docs/spec.md)
@@ -19,6 +19,11 @@ Enhanced spell check can send text to Google.
 Before sharing a PDF, check the author, cast and filming locations. The author is also
 in the PDF properties. A Fountain file can contain extra details, including comments
 and cast or location entries no longer in the script.
+
+When online, the live app sends three fixed events to [GoatCounter](https://www.goatcounter.com/help/privacy).
+It counts each app load, the first edit after opening a script and each PDF made.
+The requests include the usual network details, such as an IP address, but no cookies, referrer,
+script details or writer ID. Offline events are skipped.
 
 ## Hosting
 

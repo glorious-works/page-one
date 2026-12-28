@@ -136,6 +136,16 @@ Her friends act in these, so the script says who plays whom, and where to film i
 - Installed, it opens `.fountain` files double-clicked in the Files app (`file_handlers` in the manifest).
 - A new version is picked up next time the app opens, never in the middle of writing. That means once every window is closed: reloading isn't enough.
 
+## 7. Counting uses
+
+Only the production app at `https://glorious.works` sends events to GoatCounter. Each is a fixed event name with session tracking disabled. The browser sends no cookies or referrer. No script or writer details, page address or window title go in the count.
+
+- `page-one-open` once when the app loads, including a reload. Moving between screens doesn't count.
+- `page-one-writing` on the first change after opening a new or existing script. Moving the cursor or reading a script doesn't count. Reopening it and editing again does.
+- `page-one-pdf` each time a PDF is made and handed to the browser for download, including Ctrl+P.
+
+Nothing waits for a count. Skip offline events and never store or retry them.
+
 ## Acceptance
 
 Automated, against the built app under its live security policy:
@@ -148,7 +158,7 @@ Automated, against the built app under its live security policy:
 - The PDF of the sample has the expected pages, contains the emoji and `♪`, and no page ends on a heading or a name. Long generated scripts exercise dialogue splits.
 - Whatever is typed and pressed at random, no letter is missing from the page or the print, and undoing it all gives back an empty page. The exceptions are Fountain's own marks, which have their own test.
 - With the network off after a first visit, the app opens, edits and makes a PDF.
-- No request leaves the app's own address.
+- Only the three fixed counts can leave the app's origin. Blocking them never interrupts writing or making a PDF. Local builds send none.
 
 By hand, on the real Chromebook, because nothing else can prove it. All confirmed in December 2026:
 

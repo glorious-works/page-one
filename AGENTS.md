@@ -25,7 +25,7 @@ A simple screenwriting app for children, made for a Chromebook and hosted at `gl
 
 ## Conventions and gotchas
 - **No real people.** No names, schools, places or script text from the family in code, fixtures, docs, commits or PRs, even though the repo is private. Write new samples.
-- **No AI features, no analytics, no third-party requests.** Leave out the GoatCounter pixel the sibling apps carry.
+- **No AI features or third-party scripts.** Only the three fixed GoatCounter events in `src/lib/count.ts` may leave this origin. Never send the window title, address, identifiers or anything from a script.
 - **Playwright uses the Chrome already installed** and never downloads one, because cloud sessions can't reach Playwright's download host. Don't add `playwright install`.
 - Fix a policy violation in the code before loosening `public/.htaccess`.
 - **Test her words, not just the layout.** `src/editor/everyWord.test.ts` types and presses at random and checks that no letter goes missing. If it fails, that's the bug to fix first.

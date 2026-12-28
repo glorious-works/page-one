@@ -1,5 +1,6 @@
 import app from "../app.json" with { type: "json" };
 import { makePdf } from "./pdf/makePdf";
+import { count } from "./lib/count";
 import { fileNameFor } from "./lib/fileName";
 import { chooseFile, download, mayWrite, readFrom, readIfChanged, type ReadFile } from "./store/files";
 import { fileProblem, Keeper, setAside, titleOf, type FileProblem, type SaveState } from "./store/keeper";
@@ -327,13 +328,20 @@ function startWriting(script: SavedScript, letGo: () => Promise<void>, problem?:
     saveButton,
     pdfButton,
   ];
+  let startedWriting = false;
   const studio = createStudio({
     text: script.text,
     cursor: script.cursor,
     bar,
     onChange: (text, cursor, title) => {
+      // Cursor moves also come through here. Keeper replaces script.text on an edit.
+      const firstEdit = !startedWriting && text !== script.text;
       keeper?.change(text, cursor);
       showTitle(title);
+      if (firstEdit) {
+        startedWriting = true;
+        void count("writing");
+      }
     },
   });
   keeper = new Keeper(script, status.update, problem);
@@ -364,6 +372,7 @@ function startWriting(script: SavedScript, letGo: () => Promise<void>, problem?:
     try {
       const name = fileNameFor(titleOf(text), "pdf");
       download((await makePdf(text)) as Uint8Array<ArrayBuffer>, "application/pdf", name);
+      void count("pdf");
       studio.say(`“${name}” is in your downloads.`, true);
     } catch (error) {
       console.error("Could not make the PDF", error);
@@ -467,6 +476,7 @@ async function openLaunched(files: readonly FileSystemHandle[]) {
 }
 
 export function start() {
+  void count("open");
   addEventListener("hashchange", () => void showScreen());
   void showScreen();
   window.launchQueue?.setConsumer(({ files }) => void openLaunched(files));
