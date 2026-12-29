@@ -19,12 +19,12 @@ A simple screenwriting app for children, made for a Chromebook and hosted at `gl
 - `src/fixtures/`: made-up sample scripts for tests.
 - `public/.htaccess`: the live security policy. `e2e/serve.mjs` reads it, so browser tests run under the same one.
 - `tools/icon.svg` is the app's icon, and `public/favicon.svg` a simpler one for a browser tab. After changing either, run `tools/make_icons.mjs`, which draws the rest and says how an installed app gets a new one.
-- `public/sunburst.svg`: the Glorious Works mark, on the home screen. Its master is in `glorious-works/brand`: never edit the copy.
+- `public/sunburst.svg`: the Glorious Works mark, on the home screen. Copy of the Glorious Works brand mark: never edit the copy here.
 - `src/assets/fonts/`, `public/OFL-*.txt`: self-hosted fonts and their licences.
 - `tools/cloud_setup.sh`: prepares a cloud session, from the SessionStart hook in `.claude/settings.json`. Does nothing on a laptop.
 
 ## Conventions and gotchas
-- **No real people.** No names, schools, places or script text from the family in code, fixtures, docs, commits or PRs, even though the repo is private. Write new samples.
+- **No real people.** No names, schools, places or script text from the family in code, fixtures, docs, commits or PRs. Write new samples.
 - **No AI features or third-party scripts.** Only the three fixed GoatCounter events in `src/lib/count.ts` may leave this origin. Never send the window title, address, identifiers or anything from a script.
 - **Playwright uses the Chrome already installed** and never downloads one, because cloud sessions can't reach Playwright's download host. Don't add `playwright install`.
 - Fix a policy violation in the code before loosening `public/.htaccess`.
@@ -47,14 +47,11 @@ npm run test:e2e
 To look at it: `npm run dev`, or `npm run serve` for the built app under its live policy.
 
 ## Hosting
-Live at `glorious.works/page-one/` since 26 Dec 2026, on SiteGround.
-- **Pushing `main` publishes.** The `Publish` workflow calls CI, deploys the checked export only after all checks pass, and clears SiteGround's cache if anything changed. It also runs by hand from the Actions tab on `main`.
-- It uses the six `SG_*` secrets on this repo. `SG_DEPLOY_KEY` is this app's own key, imported in SiteGround, so it can be revoked without touching the others.
-- `glorious-works/site` leaves `/page-one/` alone: it's in `deploy-exclude.txt`, or the site's next publish would delete the app, and in the apps skipped by the no-script policy in `static/.htaccess`, or the app's scripts would be blocked. If the slug ever changes, change both there first.
-
-The page is `noindex` until Stephan decides to list it. The colophon at `glorious.works/colophon/` names every AI-made app, so it needs a line when this one goes public.
+Live at `glorious.works/page-one/` since 26 Dec 2026.
+- **Pushing `main` publishes.** The `Publish` workflow calls CI and deploys the checked static export only after all checks pass. It can also be run by hand from the Actions tab on `main`.
+- The main Glorious Works site leaves `/page-one/` out of its deploy sync and allows the app's own scripts; if the slug ever changes, update the site configuration first.
 
 ## Session sync (local and cloud)
-Work on this repo happens both on Stephan's laptop and in Claude Code cloud sessions, and each side only sees what is pushed to GitHub. Cloud sessions start from the default branch, so unmerged PR branches and unpushed local commits are invisible to them.
+Work on this repo happens across local machines and cloud sessions, and each side only sees what is pushed to GitHub. Cloud sessions start from the default branch, so unmerged PR branches and unpushed local commits are invisible to them.
 - **At the start of a session:** run `git fetch`, then check whether the current branch is behind or ahead of its remote, whether the working tree has uncommitted changes, and whether there are open PRs from other sessions (`gh pr list`, or `gh api repos/glorious-works/page-one/pulls` in the cloud, where `gh pr` is blocked). Report anything out of line before changing code. (Local sessions get this from a SessionStart hook; cloud sessions must do it themselves.)
 - **Before ending a session:** commit and push the work, or open a PR, so the other side can see it. If anything is left uncommitted or unpushed, say so.

@@ -32,7 +32,7 @@ It is for a nine-year-old who writes murder mysteries, so the test is **a film s
 - League Gothic capitals for titles, ending in a tomato full stop. Barlow for everything else in the interface.
 - The palette above. Cobalt, tomato, ink and cream only: no new colours, gradients or pastels.
 - Plain British English.
-- The sunburst mark, copied from `glorious-works/brand` and never redrawn.
+- The sunburst mark, copied from the Glorious Works brand assets and never redrawn.
 
 ## What changes for this audience
 
